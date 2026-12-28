@@ -25,3 +25,7 @@ tests/geluid_*.pcm
 *.sof
 *.img
 *.UC
+
+# Quake voor RISC-V: bron van id Software (GPL) en eigen spelbestanden, alleen lokaal
+riscv/bron/
+riscv/uit/

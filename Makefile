@@ -49,6 +49,10 @@ voodoo-test:
 geluid-test:
 	python3 tests/geluid_test.py
 
+# Quake op RISC-V: C-bibliotheek en tekenlaag (LLVM en qemu-system-riscv32; Quake zelf is niet nodig)
+riscv-test:
+	python3 tests/riscv_test.py
+
 vga-test:
 	python3 tests/vga_test.py
 

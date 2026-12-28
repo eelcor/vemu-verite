@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assembleert en draait alle testprogramma's en controleert de uitkomsten."""
-import os, re, subprocess, sys
+import os, re, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(H)
 VEMU = os.path.join(R, "vemu")
 
@@ -311,5 +311,11 @@ for zaad in (4, 5, 6, 7):
     ram, ff, wil = landschapproef.maaklicht(zaad); q = struct.unpack(">8192i", landschap_uit(ram, ff, 0xD0000, 0x8000))
     af = max(abs(q[128 * j + i + d] / 65536 - wil[j][i]) for j in range(64) for i in range(64) for d in (0, 64)); donker = sum(v == 0 for r_ in wil for v in r_)
     check("landschap: zonlicht en slagschaduw zoals met kommagetallen, zaad %d" % zaad, af < .002 and 100 < donker < 4000, "%.4f %d" % (af, donker))
+# --mem: boven 4 MB bestaat er alleen geheugen als daarom gevraagd is
+with tempfile.TemporaryDirectory() as d:
+    open(d + "/in", "wb").write(b"Verite!!"); mem = {}
+    for mb in (4, 16):
+        subprocess.run([VEMU, "--mem", str(mb), "--load", d + "/in@0x900000", "--memdump", d + "/uit@0x900000,8"], stdout=subprocess.DEVNULL); mem[mb] = open(d + "/uit", "rb").read()
+    check("--mem", mem[16] == b"Verite!!" and mem[4] != b"Verite!!", mem)
 print("%d/%d geslaagd" % (sum(checks), len(checks)))
 sys.exit(0 if all(checks) else 1)

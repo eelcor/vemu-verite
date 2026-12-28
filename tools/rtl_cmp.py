@@ -52,7 +52,7 @@ def elf(pad):
     return st, entry
 
 
-def vergelijk(ram=None, rom=None, uc=None, start=None, fifo=(), traag=0, zaad=1, maxi=10000000, sim=None, uitleg=None, eerlijk=False, geheugen=0, icache=False, zonder=""):
+def vergelijk(ram=None, rom=None, uc=None, start=None, fifo=(), traag=0, zaad=1, maxi=10000000, sim=None, uitleg=None, eerlijk=False, geheugen=0, icache=False, zonder="", tijd=600):
     """Geeft (gelijk, tekst). ram = bytes vanaf adres 0. zonder = soorten logregels waarvan alleen de eindstand telt."""
     sim = sim or bouw()
     d = tempfile.mkdtemp(prefix="rtlcmp")
@@ -92,7 +92,7 @@ def vergelijk(ram=None, rom=None, uc=None, start=None, fifo=(), traag=0, zaad=1,
         out = subprocess.run(["vvp", "-N", sim, "+dir=" + d, "+traag=%d" % traag, "+zaad=%d" % zaad, "+stroom=%d" % len(fifo),
                               "+eerlijk=%d" % eerlijk, "+geheugen=%d" % geheugen, "+icache=%d" % icache]
                              + (["+start=%x" % start] if start is not None else []) + ["+max=%d" % grens],
-                             capture_output=True, text=True, timeout=600)
+                             capture_output=True, text=True, timeout=tijd)
         rtl, eind2 = lees(p("rtl.log"))
         fout = []
         for k in "BVWDOE" if eerlijk else "PRBVWDOEZ":

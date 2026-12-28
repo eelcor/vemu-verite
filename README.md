@@ -24,6 +24,7 @@ het beeld, het geluid reist mee, en een webpagina op een laptop of tablet laat h
 | ![GLQuake](docs/schermen/glquake_e1m1.jpg) | **GLQuake op de Voodoo 1.** QDOS met de echte Glide-bibliotheek. De Voodoo zelf is [zSST](https://github.com/nand2mario/zSST); wij hebben hem aangesloten en er vier fouten in hersteld. |
 | ![FreeDOS](docs/schermen/freedos.jpg) | **FreeDOS** op de z86-processor, met een schijf die in het DDR4 van de kaart staat. |
 | ![landschap](docs/demo_landschap.png) | **Eigen microcode:** een vlucht over een landschap met textuur, mist, spiegelend water, slagschaduwen, dag en nacht, uitgerekend op de RISC-kern van de Vérité. |
+| ![Quake op RISC-V](docs/schermen/quake_riscv.png) | **Quake zonder pc** (alleen in simulatie): een kleine RISC-V rekent, de Vérité tekent. Zie [docs/RISCV.md](docs/RISCV.md). |
 
 ![water](docs/demo_water.gif) ![transform en lighting](docs/demo_tnl.gif)
 
@@ -77,13 +78,14 @@ Drivers, BIOS'en, spellen en kant-en-klare FPGA-bestanden zitten er niet bij. Wa
 |---|---|
 | [docs/UITLEG.md](docs/UITLEG.md) | het hele ontwerp in gewone taal: begin hier |
 | [docs/EMULATOR.md](docs/EMULATOR.md) | de emulator `vemu`, de assembler, de demo's en eigen microcode |
-| [SPEC_NOTES.md](SPEC_NOTES.md) | alle technische bevindingen in 52 rondes: wat uit de specificatie komt, wat gemeten is en wat is aangenomen |
+| [SPEC_NOTES.md](SPEC_NOTES.md) | alle technische bevindingen in 53 rondes: wat uit de specificatie komt, wat gemeten is en wat is aangenomen |
 | [rtl/README.md](rtl/README.md) | de chip in SystemVerilog en hoe hij met de emulator wordt vergeleken |
 | [pc/README.md](pc/README.md) | de DOS-pc: VGA, schijf, toetsenbord, Voodoo, geluid, en het bouwen in simulatie |
 | [fpga1768/README.md](fpga1768/README.md) | het bordontwerp: DDR4, JTAG, JPEG-encoder, synthese |
 | [docs/DOS_PLAN.md](docs/DOS_PLAN.md) en [docs/PC_PLAN.md](docs/PC_PLAN.md) | de plannen, met uitkomsten per stap; Windows 95 is nog een doel |
 | [docs/LOGBOEK_VQUAKE.md](docs/LOGBOEK_VQUAKE.md) | hoe vQuake aan de praat kwam, inclusief een fout in de processor |
 | [docs/VERGELIJKING.md](docs/VERGELIJKING.md) | onze snelheid naast die van echte kaarten, met bronnen |
+| [docs/RISCV.md](docs/RISCV.md) | Quake op een RISC-V met de Vérité, zonder x86 en zonder DOS |
 | [docs/DERDEN.md](docs/DERDEN.md) | bronnen, licenties van anderen en wat niet is meegeleverd |
 
 In de documenten staat achter elke bewering waar die vandaan komt: `[S]` specificatie, `[M]` zelf gemeten, `[B]` uit een andere bron, `[A]` aanname.
@@ -99,6 +101,6 @@ In de documenten staat achter elke bewering waar die vandaan komt: `[S]` specifi
 
 Dit project is gemaakt samen met Claude, een AI-assistent van Anthropic: die schreef het grootste deel van de code en de teksten, in opdracht van en getoetst op de hardware van de eigenaar.
 
-De eigen code en teksten vallen onder [Apache 2.0](LICENSE); alleen `pc/qemu/verite_pci.c` is GPL-2.0-or-later. Copyright 2026 eelcor.
+De eigen code en teksten vallen onder [Apache 2.0](LICENSE); `pc/qemu/verite_pci.c` en in `riscv/` de bestanden `sys_rv.c`, `vid_rv.c`, `vid_gl_rv.c` en `profiel.c` zijn GPL-2.0-or-later. Copyright 2026 eelcor.
 
 Dit is een hobbyproject zonder band met Rendition, 3dfx, id Software, Creative, Microsoft of Intel. Quake en de afgebeelde spelbeelden zijn van id Software; merknamen zijn van hun eigenaren.

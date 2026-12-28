@@ -20,6 +20,7 @@ De herstelscripts noemen steeds een paar regels uit het origineel om de plek te 
 | [FreeDOS](https://www.freedos.org) als schijfbeeld | `pc/dos/` |
 | Quake, vQuake en QDOS, uit eigen exemplaren | op het schijfbeeld, met `tools/dos.py zet` |
 | Microcode uit de driver van Rendition (`V20002D.UC`, `V2000GL.UC`) | `drv/`, alleen nodig voor `uc2d_demo.py` en `ucgl_demo.py` |
+| [Quake](https://github.com/id-Software/Quake) als bron (id Software, GPL-2.0-or-later) en een eigen `pak0.pak`, voor de RISC-V-versie | `riscv/bron/quake` en `riscv/uit/` |
 | QEMU 11.0.0 als bron, voor de Vérité als PCI-kaart in QEMU | `pc/dos/qemu/` |
 
 Geen van deze bestanden zit in git; `.gitignore` houdt de mappen buiten. `tools/vquake_groot.py`, `tools/vquake_snel.py` en `tools/uc_patch.py` passen alleen je eigen lokale kopie aan. Verspreid het resultaat niet.
@@ -35,7 +36,7 @@ Ook de FPGA-bestanden (`.rbf`) zitten er niet bij: daar zit werk van anderen in,
 
 ## Licenties in deze map
 
-`pc/qemu/verite_pci.c` is GPL-2.0-or-later, omdat het deel wordt van QEMU. De rest van de eigen code en teksten valt onder
+`pc/qemu/verite_pci.c` is GPL-2.0-or-later, omdat het deel wordt van QEMU. Dat geldt ook voor `riscv/profiel.c`. In `riscv/` zijn `sys_rv.c`, `vid_rv.c` en `vid_gl_rv.c` GPL-2.0-or-later, omdat ze bij de bron van Quake horen. De rest van de eigen code en teksten valt onder
 [Apache 2.0](../LICENSE). Apache 2.0 en GPL versie 2 gaan niet samen in één verspreid programma: bouw de QEMU met de Vérité-kaart dus voor eigen gebruik en geef dat programma niet door.
 
 De spelbeelden in `docs/schermen/` tonen werk van id Software en vallen niet onder deze licentie.

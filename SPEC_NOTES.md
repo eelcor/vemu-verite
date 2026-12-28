@@ -1333,3 +1333,20 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 - **Snelheid** `[M]`, GLQuake `timedemo demo1`, 640x480, stand 3, terwijl beeld en geluid over de kabel gaan, twee keer gemeten met dezelfde uitslag: 16,6 beelden per seconde met geluid (16 bits stereo, 11025 Hz via DMA 5) en 16,9 met `-nosound`.
   Over de kabel komen er dan 14,7 tot 14,9 en 15,0 tot 15,1 beelden per seconde. `GLQ.BAT` op `qdos.img` zet nu `BLASTER` en laat `-nosound` weg; `GLQ -nosound` kan nog steeds.
 - Pariteitsfouten tijdens geluid (ongeveer 4 per 1,5 s) kwamen van de regel na de ring, die vooruit gelezen wordt en nooit beschreven was; `dos1768.py` beschrijft hem nu. Zonder geluid waren het er 0.
+
+## Ronde 53: Quake op een RISC-V, met de Vérité als tekenaar
+
+28 december 2026. In `riscv/` draaien Quake en GLQuake (bron van id Software, niet meegeleverd) op een kale rv32imfd in QEMU, zonder besturingssysteem. Uitleg: `docs/RISCV.md`.
+
+- **Tekenlaag** (`riscv/gl_verite.c`): transformeren, afknippen tegen zes vlakken, achterkanten weg, en elke veelhoek als waaier naar V2000GL.UC: formaat 19 (x y z u v q) of 21 (r a g b x y z u v q), vervolg met woord 49.
+  De microcode vermenigvuldigt zelf u en v met q; hele herhalingen van de textuur gaan er per veelhoek af, zodat de vaste komma niet overloopt. `[S]` voor de registers, de rest eerder afgeleid (ronde 3 en 4).
+- **Lichtkaart**: 8 bits helderheid (SrcFmt 2), gemengd met Blend0 × bron + (1 − bronkleur) × doel, dus factoren 6 en 1. Alfatest via TranspReject met spr 29 = 0xAA (GLQuake wil > 0,666).
+- **Bilineair**: de tekenlaag trekt een halve texel af, want de engine verschuift zelf niet `[A]`, zoals bij DDScale.
+- **Niveau per veelhoek**: de Vérité kent geen niveaus. Grover zolang het vlak in de textuur meer dan 2,5 keer dat op het scherm is `[A]`; kleiner dan 8 x 8 wordt niet bewaard.
+- **Gemeten** `[M]`, `timedemo demo1`: 1,29, 1,34 en 1,37 miljoen instructies per beeld op 320x200, 512x384 en 640x480, tegen 3,1, 7,6 en 11,0 als de processor zelf tekent. Per beeld 21.400 woorden, 1.147 driehoeken, 1,03 miljoen beeldpunten.
+  Van de instructies zit 32% in `glVertex3f` en 21% in `veelhoek`; dubbele precisie is samen nog geen 2%.
+- **RTL** `[M]`: een beeld van 320x200 (7.361 woorden, 469 keer `tri`, 245.888 beeldpunten zonder het wissen) is byte voor byte gelijk aan vemu en kost 912.051 cycli met geheugen dat meteen antwoordt, 959.633 met blok-RAM (`riscv/beeld_rtl.py`).
+  Dat is 3,7 cycli per beeldpunt; voor een gemiddeld beeld van 640x480 komt dat op ongeveer 26 beelden per seconde bij 100 MHz `[A]`. De Vérité is daar dus de rem, niet de processor.
+- **QEMU 11.2**: `rdinstreth` geeft de onderste helft van de teller terug; `bord_tel()` houdt het overlopen daarom zelf bij `[M]`.
+- **vemu**: `--mem N` geeft 1 tot 16 MB kaartgeheugen (was altijd 4).
+- **Nog niet**: een kern voor de FPGA, invoer, geluid, en wachten op de Vérité voordat een lichtkaart wordt overschreven.

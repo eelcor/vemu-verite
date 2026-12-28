@@ -76,7 +76,10 @@ static const char *stname(int s) {
     return (s >= 0 && s <= 5) ? n[s] : "?";
 }
 int main(int argc, char **argv) {
-    vrt_t *v = vrt_new(4u << 20);
+    uint32_t mb = 4;                                                     /* --mem N: megabytes kaartgeheugen (de chip kan er 16 aan) */
+    for (int k = 1; k + 1 < argc; k++) if (!strcmp(argv[k], "--mem")) mb = (uint32_t)strtoul(argv[k + 1], 0, 0);
+    if (mb < 1 || mb > 16) { fprintf(stderr, "--mem: 1 tot 16\n"); return 1; }
+    vrt_t *v = vrt_new(mb << 20);
     uint64_t max = 10000000; uint32_t dump_a = 0, dump_n = 0; int started = 0;
     uint32_t *stream = NULL; size_t nstream = 0, pstream = 0;           /* --fifo-file */
     const char *memdump = NULL; uint32_t md_a = 0, md_n = 0;
@@ -85,6 +88,7 @@ int main(int argc, char **argv) {
         if (!strcmp(a, "--rom")) { size_t n; uint8_t *b = slurp(arg, &n); memcpy(v->rom, b, n > VRT_ROM_SIZE ? VRT_ROM_SIZE : n); k++; }
         else if (!strcmp(a, "--load")) { char *at = strchr(arg, '@'); uint32_t ad = at ? strtoul(at + 1, 0, 0) : 0; if (at) *at = 0;
             size_t n; uint8_t *b = slurp(arg, &n); for (size_t q = 0; q < n; q++) vrt_mem_w(v, ad + q, b[q], 1); k++; }
+        else if (!strcmp(a, "--mem")) k++;                             /* al verwerkt */
         else if (!strcmp(a, "--start")) { vrt_set_pc(v, strtoul(arg, 0, 0));
             vrt_io_write(v, 0x48, 0, 1); started = 1; k++; }
         else if (!strcmp(a, "--fifo")) { char *t = strtok(arg, ","); while (t) { vrt_io_write(v, 0x00, strtoul(t, 0, 16), 4); t = strtok(0, ","); } k++; }
