@@ -1,0 +1,27 @@
+vemu
+tests/test_host
+tests/test_kabel
+tests/*.dSYM/
+tests/*.bin
+tests/*.log
+drv/
+*.zip
+__pycache__/
+rtl/*.vvp
+fpga1768/host/vrtjtag
+fpga1768/host/linux/vrtjtag
+fpga1768/host/linux/vrtlaad
+fpga1768/uit/
+
+# BIOS en FreeDOS: van derden, alleen lokaal
+pc/dos/
+
+# lokaal: instellingen, tussenresultaten
+.DS_Store
+.claude/
+fpga1768/host/linux/op_afstand.lokaal
+tests/geluid_*.pcm
+*.rbf
+*.sof
+*.img
+*.UC

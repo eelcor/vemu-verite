@@ -1,0 +1,38 @@
+# Van anderen: bronnen, licenties en wat niet is meegeleverd
+
+Deze map bevat alleen eigen werk, plus korte aanhalingen die nodig zijn om de bron van een ander automatisch aan te passen. Alles hieronder haal je zelf op.
+
+## Hardware-bronnen
+
+| Project | Licentie | Waarvoor | Wat wij ermee doen |
+|---|---|---|---|
+| [z86](https://github.com/nand2mario/z86) | Apache 2.0 | de x86-processor | `pc/z86_herstel.py` herstelt in een kopie een fout met geannuleerde delingen |
+| [z86_pc](https://github.com/nand2mario/z86_pc) | Apache 2.0; de OPL3 daarin is LGPL en andere delen hebben een eigen licentie | interrupts, tijdklok, CMOS, I/O-brug, DMA, SB16 en OPL3 | `pc/geluid_herstel.py` maakt aangepaste kopieën |
+| [zSST](https://github.com/nand2mario/zSST) | Apache 2.0 | de Voodoo 1 | `pc/zsst_herstel.py` herstelt vier fouten in een kopie |
+
+De herstelscripts noemen steeds een paar regels uit het origineel om de plek te vinden, en stoppen als de bron er anders uitziet. De herstelde bestanden staan niet in deze map.
+
+## Programma's en BIOS'en
+
+| Wat | Waar het hoort |
+|---|---|
+| Bochs-BIOS (`boot0.rom`) en de vrije video-BIOS (`VGABIOS-lgpl-latest.bin`) | `pc/dos/` |
+| [FreeDOS](https://www.freedos.org) als schijfbeeld | `pc/dos/` |
+| Quake, vQuake en QDOS, uit eigen exemplaren | op het schijfbeeld, met `tools/dos.py zet` |
+| Microcode uit de driver van Rendition (`V20002D.UC`, `V2000GL.UC`) | `drv/`, alleen nodig voor `uc2d_demo.py` en `ucgl_demo.py` |
+| QEMU 11.0.0 als bron, voor de Vérité als PCI-kaart in QEMU | `pc/dos/qemu/` |
+
+Geen van deze bestanden zit in git; `.gitignore` houdt de mappen buiten. `tools/vquake_groot.py`, `tools/vquake_snel.py` en `tools/uc_patch.py` passen alleen je eigen lokale kopie aan. Verspreid het resultaat niet.
+
+Ook de FPGA-bestanden (`.rbf`) zitten er niet bij: daar zit werk van anderen in, waaronder de DDR4-regelaar van Intel.
+
+## Documentatie
+
+- *V2200 technical specifications* van Rendition, te vinden op vgamuseum.info. De feiten die eruit komen, staan met `[S]` in `SPEC_NOTES.md`.
+- De Catapult 1768: [tow3rs/catapult-v3-smartnic-re](https://github.com/tow3rs/catapult-v3-smartnic-re),
+  [KiritakeKumi/MS1768-Arria10-BasePackage](https://github.com/KiritakeKumi/MS1768-Arria10-BasePackage) (pennen en DDR4-toets, MIT) en
+  [chdxD1/catapult-v3-smartnic-fpga](https://github.com/chdxD1/catapult-v3-smartnic-fpga).
+
+## Licenties in deze map
+
+`pc/qemu/verite_pci.c` is GPL-2.0-or-later, omdat het deel wordt van QEMU. Voor de rest van de eigen code is nog geen licentie gekozen.

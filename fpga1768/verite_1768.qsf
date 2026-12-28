@@ -1,0 +1,49 @@
+# Microsoft Catapult 1768 (M1037382). De chip heet 10AXF40GAA; Quartus Pro 25.3 kent hem als 10AXF40AA (10AX115, FBGA-1517, snelheid 2).
+set_global_assignment -name FAMILY "Arria 10"
+set_global_assignment -name DEVICE 10AXF40AA
+set_global_assignment -name TOP_LEVEL_ENTITY verite_1768
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY uit
+set_global_assignment -name VERILOG_MACRO "QUARTUS=1"
+set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 10
+set_global_assignment -name RESERVE_DATA0_AFTER_CONFIGURATION "USE AS REGULAR IO"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED"
+set_global_assignment -name GENERATE_RBF_FILE ON
+set_global_assignment -name SDC_FILE verite_1768.sdc
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/vrt_delen.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/risc_core.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/geheugen.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/fill_engine.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/driehoek.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/kleurpijp.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/pixel_engine.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/verite_chip.sv
+set_global_assignment -name SYSTEMVERILOG_FILE jtag_brug.sv
+set_global_assignment -name SYSTEMVERILOG_FILE jpeg_tab.sv
+set_global_assignment -name SYSTEMVERILOG_FILE jpeg_enc.sv
+set_global_assignment -name SYSTEMVERILOG_FILE verite_1768.sv
+set_location_assignment PIN_AP20 -to clk_u59
+set_instance_assignment -name IO_STANDARD "1.8 V" -to clk_u59
+set_location_assignment PIN_AM17 -to leds[0]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[0]
+set_location_assignment PIN_AH18 -to leds[1]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[1]
+set_location_assignment PIN_AJ18 -to leds[2]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[2]
+set_location_assignment PIN_AH17 -to leds[3]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[3]
+set_location_assignment PIN_AJ16 -to leds[4]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[4]
+set_location_assignment PIN_AK17 -to leds[5]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[5]
+set_location_assignment PIN_AK16 -to leds[6]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[6]
+set_location_assignment PIN_AK18 -to leds[7]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[7]
+set_location_assignment PIN_AL18 -to leds[8]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to leds[8]
+set_global_assignment -name VERILOG_CONSTANT_LOOP_LIMIT 10000
+
+set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
+
+set_global_assignment -name SEED 2
