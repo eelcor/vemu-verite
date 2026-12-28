@@ -5,7 +5,7 @@
   python3 tools/koppel_dos.py schijf dos.img doel.img CWSDPMI.EXE [uitvoermap]     (CWSDPMI is de DPMI-beheerder van DJGPP, niet meegeleverd)
   python3 tools/koppel_dos.py rom uitvoermap STAND BEELDEN [k]  hetzelfde programma zonder DOS en zonder texturen te laden, voor +bios en +dmemin van pc/tb_dos.sv
   python3 tools/koppel_dos.py opstart schijf.img doel.img STAND BEELDEN     KOP.EXE in plaats van de opdrachtregel, voor de simulatie
-  python3 tools/koppel_dos.py qemu schijf.img [beelden]    stand 3 in QEMU met vemu als Vérité: elk woord dat het programma terugkrijgt, telt mee in een controlesom
+  python3 tools/koppel_dos.py qemu schijf.img [beelden] [stand]    stand 3 (of 5) in QEMU met vemu als Vérité: elk woord dat het programma terugkrijgt, telt mee in een controlesom
   python3 tools/koppel_dos.py beeld dmem.txt uit.png [begin]   het beeld uit het geheugen van de Voodoo (+dmem van pc/tb_dos.sv) naast het rekenmodel"""
 import os, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(R, "tools"))
@@ -26,9 +26,17 @@ def eigen():
         subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-DKOPPEL_LOG", "-I", d, "-I", os.path.join(R, "pc/koppel"), "-o", d + "/r.so", d + "/log.c"] + [os.path.join(R, "pc/koppel", f) for f in ("scene.c", "reken.c")] + ["-lm"], check=True)
         l = C.CDLL(d + "/r.so"); l.scene_begin.argtypes = l.scene_midden.argtypes = [C.c_double, C.c_void_p]; return l
 LIB = []
-def stroom(p, vsync=0):
+def kort(w, stuk=0):
+    """kort() uit reken.c op de uitvoer van de Vérité met KORT: (register, waarde); met stuk in brokken, zoals KOP.EXE leest"""
+    import ctypes as C; LIB or LIB.append(eigen()); l = LIB[0]; n = C.c_int.in_dll(l, "lijst_n"); n.value = 0; i = 0; e = stuk or len(w); q = ((C.c_uint32 * 2) * 400000).in_dll(l, "lijst")
+    while i < len(w):
+        d = w[i:e]; k = l.kort((C.c_uint32 * len(d))(*d), len(d)); i += k
+        if e >= len(w) and not k: raise SystemExit("kapotte stroom bij %d" % i)
+        e = min(len(w), e + (stuk or 1))
+    return [(q[k][0], q[k][1]) for k in range(n.value)]
+def stroom(p, vsync=0, ingekort=0):
     """de woorden van beeld p zoals KOP.EXE ze maakt"""
-    import ctypes as C; LIB or LIB.append(eigen()); l = LIB[0]; b = (C.c_uint32 * 40000)(); o = []
+    import ctypes as C; LIB or LIB.append(eigen()); l = LIB[0]; C.c_int.in_dll(l, "scene_kort").value = K.KORT * ingekort; b = (C.c_uint32 * 40000)(); o = []
     for f, a in ((l.scene_begin, (p,)), (l.scene_kamer, ()), (l.scene_midden, (p,)), (l.scene_knoop, ()), (l.scene_eind, (vsync,))): o += b[:f(*a, b)]
     return o
 def reken(w):
@@ -60,16 +68,19 @@ if __name__ == "__main__":
     elif a[0] == "opstart":
         import dos; d = bytearray(open(a[1], "rb").read()); dos.vervang(d, "FDCONFIG.SYS", b"!FILES=20\r\nSHELL=\\KOP.EXE %s\r\n" % " ".join(a[3:]).encode()); open(a[2], "wb").write(d)
     elif a[0] == "qemu":
-        import re, tempfile, time, dos; n = int(a[2]) if len(a) > 2 else 2
+        import re, tempfile, time, dos; n = int(a[2]) if len(a) > 2 else 2; st = int(a[3]) if len(a) > 3 else 3
         with tempfile.TemporaryDirectory() as d:
             pc = dos.Pc(os.path.abspath(a[1]), verite=d, mb=128)
             try:
                 if not pc.wacht(40): sys.exit("DOS start niet")
-                pc.typ("kop 3 %d\n" % n); t = time.time(); s = ""
+                pc.typ("kop %d %d\n" % (st, n)); t = time.time(); s = ""
                 while time.time() - t < 60 and not re.search("controlesom|KOP: |error", s): time.sleep(.5); s = pc.scherm(); s = s if isinstance(s, str) else "\n".join(s)
             finally: pc.stop()
         print("\n".join(x.rstrip() for x in s.split("\n") if x.strip())); h = 2166136261
-        for r, w in [x for i in range(n) for x in K.registers(K.vemu(stroom(.1 + .002 * i))[0])]: h = ((h ^ r) * 16777619 & 0xFFFFFFFF ^ w) * 16777619 & 0xFFFFFFFF
+        if st == 5:
+            for w in [x for i in range(n) for x in K.vemu(stroom(.1 + .002 * i, 0, 1))[0]]: h = (h ^ w) * 16777619 & 0xFFFFFFFF
+        else:
+          for r, w in [x for i in range(n) for x in K.registers(K.vemu(stroom(.1 + .002 * i))[0])]: h = ((h ^ r) * 16777619 & 0xFFFFFFFF ^ w) * 16777619 & 0xFFFFFFFF
         g = re.search(r"controlesom (\w+)", s); goed = g and int(g[1], 16) == h; print("OK    dezelfde stroom als vemu zelf geeft" if goed else "FOUT  verwacht %08x" % h); sys.exit(not goed)
     elif a[0] == "beeld":
         import numpy as np; from PIL import Image

@@ -11,7 +11,7 @@ import numpy as np
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(R, "tools"))
 import vasm, voodoo_demo as V
 B, H = 640, 480
-STROOK, KLEUR, HERHAAL, KEER, LICHT, ANDERSOM = 1, 2, 4, 8, 16, 32
+STROOK, KLEUR, HERHAAL, KEER, LICHT, ANDERSOM, KORT = 1, 2, 4, 8, 16, 32, 64
 fl = lambda *v: [struct.unpack("<I", struct.pack("<f", x))[0] for x in v]
 
 
@@ -22,9 +22,10 @@ def ram():
 
 
 # ---- de opdrachten
+EXTRA = [0]                                                   # KORT: bij elke veelhoek
 def veelhoek(punten, vlag=0):
     """punten: lijsten van x y z s t, met daarachter een kleur (heel getal) of nx ny nz"""
-    o = [1 | len(punten) << 8 | vlag << 24]
+    o = [1 | len(punten) << 8 | (vlag | EXTRA[0]) << 24]
     for p in punten: o += fl(*p[:5]) + ([p[5]] if vlag & KLEUR else fl(*p[5:8]) if vlag & LICHT else [])
     return o
 def door(paren):
@@ -160,8 +161,10 @@ def bus(p=.1, beelden=1):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("uit", nargs="?"); ap.add_argument("--stand", type=float, default=.1); ap.add_argument("--bus"); ap.add_argument("--meet", action="store_true"); ap.add_argument("--geheugen", type=int, default=1)
-    a = ap.parse_args(); w = beeld(a.stand); u, n = vemu(w); d = driehoeken(registers(u))
+    ap.add_argument("uit", nargs="?"); ap.add_argument("--stand", type=float, default=.1); ap.add_argument("--bus"); ap.add_argument("--meet", action="store_true"); ap.add_argument("--geheugen", type=int, default=1); ap.add_argument("--kort", action="store_true", help="alleen hoekpunten terug")
+    a = ap.parse_args(); EXTRA[0] = KORT * a.kort; w = beeld(a.stand); u, n = vemu(w)
+    if a.kort: import koppel_dos; d = driehoeken(koppel_dos.kort(u))
+    else: d = driehoeken(registers(u))
     print("%d woorden naar de Vérité, %d naar de Voodoo, %d driehoeken, %d instructies" % (len(w), len(u), len(d), n))
     if a.uit:
         from PIL import Image

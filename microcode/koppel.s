@@ -6,13 +6,16 @@
 ;   3 matrix     xx yx  xy yy  xz yz  xt yt  wx wy  wz wt: x' en y' liggen in beeld als ze tussen -w en w liggen, w = afstand
 ;   4 beeld      halve breedte en hoogte, midden x en y, alle vier in 1/16 punt (gehele getallen; halve hoogte negatief = y omhoog)
 ;   5 licht      richting x y z, omgevingslicht, sterkte (floats), kleur 0xAARRGGBB
-; Vlaggen: 1 STROOK (anders waaier), 2 KLEUR, 4 HERHAAL (hele herhalingen van de textuur eraf), 8 KEER (alleen tegen de klok in tekenen), 16 LICHT, 32 ANDERSOM (met KEER: juist met de klok mee)
+; Vlaggen: 1 STROOK (anders waaier), 2 KLEUR, 4 HERHAAL (hele herhalingen van de textuur eraf), 8 KEER (alleen tegen de klok in tekenen), 16 LICHT, 32 ANDERSOM (met KEER: juist met de klok mee),
+;          64 KORT (alleen hoekpunten terug; de processor rekent de hellingen uit)
 ; Uitvoer (FIFO): kopwoord (registeradres in bytes | aantal << 24) en zoveel waarden voor opeenvolgende registers van de Voodoo.
+;   Met KORT per zichtbare driehoek: kopwoord 0x80000000 | 8 bij kleur | welke van de plaatsen 0, 1 en 2 een nieuw hoekpunt krijgen (bits 0 tot 2), en dan van elk nieuw hoekpunt
+;   X << 16 | Y (1/16 punt), S/w, T/w (14.18), 1/w (2.30) en bij kleur R 8.3 | G 8.3 | B 8.2 (alfa gaat niet mee). De driehoek is die van de drie plaatsen.
 ; s en t tellen in hele texturen. Het voorste vlak ligt op w = 4; 1/w van de Voodoo is 4/w. Geen Z: de Voodoo moet op zijn W-buffer staan.
 ; Geheugen: 0x4000 en 0x4400 veelhoeken bij het afknippen, 0x4800 bewaarde hoekpunten.
 ;
 ; Een hoekpunt is een venster van 16 registers (%192, %208 en %224):
-;   0 X  1 Y (1/16 punt)   2 S/w  3 T/w (14.18)   4 1/w (2.30)   6 R  7 A  8 G  9 B (12.12)   10 x  11 y  12 w (16.16)   13 kant   14 s  15 t (11.20)
+;   0 X  1 Y (1/16 punt)   2 S/w  3 T/w (14.18)   4 1/w (2.30)   5 nog niet verstuurd (KORT)   6 R  7 A  8 G  9 B (12.12)   10 x  11 y  12 w (16.16)   13 kant   14 s  15 t (11.20)
         .org 0x100
         andn flag, flag, #8             ; instructiecache aan
         lui  %240, #0x200               ; 2,0 met 24 cijfers
@@ -108,6 +111,7 @@ Veelhoek:
         li   %173, #2                   ; de eerste twee hoekpunten geven nog geen driehoek
 
 Punt:   add  seg, %252, zero
+        add  s3[5], zero, #1
         f2i  %130, fifo, #16
         f2i  %131, fifo, #16
         f2i  %132, fifo, #16
@@ -222,7 +226,10 @@ Opzet:  subv %130, %208, %192
         xor  %135, %134, %250
         bgez %135, Terug
         nop
-Orde:   sort %225, %209, %193           ; A, B, C van boven naar onder
+Orde:   and  %136, %248, #64
+        bnez %136, Kort
+        nop
+        sort %225, %209, %193           ; A, B, C van boven naar onder
         subv %130, s0[0], s1[0]         ; AB
         subv %132, s1[0], s2[0]         ; BC
         abs  %136, %130
@@ -355,6 +362,81 @@ Kleur:  subv %134, s0[6], s1[6]
         sl   fifo, %153, %141
         jmprl zero, (%254)
         add  fifo, %147, zero
+; ---- KORT: alleen de hoekpunten die de processor nog niet heeft
+Kort:   sr   %136, %248, #1
+        sr   %137, %248, #4
+        or   %136, %136, %137
+        and  %136, %136, #1             ; met kleur
+        sl   %130, %136, #3
+        sl   %131, %213, #1
+        sl   %132, %229, #2
+        or   %130, %130, %197
+        or   %131, %131, %132
+        or   %130, %130, %131
+        or   fifo, %130, msb
+        lui  %137, #0x10
+        sub  %137, %137, #1             ; grootste kleur
+        bez  %197, KortA
+        sl   %130, %192, #16
+        add  %197, zero, zero
+        and  %131, %193, h1msk
+        or   fifo, %130, %131
+        add  fifo, %194, zero
+        add  fifo, %195, zero
+        bez  %136, KortA
+        add  fifo, %196, zero
+        min  %130, %198, %137
+        min  %131, %200, %137
+        min  %132, %201, %137
+        sr   %130, %130, #9
+        sr   %131, %131, #9
+        sr   %132, %132, #10
+        sl   %130, %130, #21
+        sl   %131, %131, #10
+        or   %130, %130, %131
+        or   fifo, %130, %132
+KortA:
+        bez  %213, KortB
+        sl   %130, %208, #16
+        add  %213, zero, zero
+        and  %131, %209, h1msk
+        or   fifo, %130, %131
+        add  fifo, %210, zero
+        add  fifo, %211, zero
+        bez  %136, KortB
+        add  fifo, %212, zero
+        min  %130, %214, %137
+        min  %131, %216, %137
+        min  %132, %217, %137
+        sr   %130, %130, #9
+        sr   %131, %131, #9
+        sr   %132, %132, #10
+        sl   %130, %130, #21
+        sl   %131, %131, #10
+        or   %130, %130, %131
+        or   fifo, %130, %132
+KortB:
+        bez  %229, KortC
+        sl   %130, %224, #16
+        add  %229, zero, zero
+        and  %131, %225, h1msk
+        or   fifo, %130, %131
+        add  fifo, %226, zero
+        add  fifo, %227, zero
+        bez  %136, KortC
+        add  fifo, %228, zero
+        min  %130, %230, %137
+        min  %131, %232, %137
+        min  %132, %233, %137
+        sr   %130, %130, #9
+        sr   %131, %131, #9
+        sr   %132, %132, #10
+        sl   %130, %130, #21
+        sl   %131, %131, #10
+        or   %130, %130, %131
+        or   fifo, %130, %132
+KortC:
+        nop
 Terug:  jmprl zero, (%254)
         nop
 
@@ -452,6 +534,7 @@ Rand4:
         li   %251, #0x4000              ; venster
         xor  %250, %250, minus1
 Waaier: add  seg, %251, zero
+        add  s3[5], zero, #1
         lv   s3[10], 0(%170)
         lv   s3[12], 1(%170)
         lv   s3[14], 2(%170)
@@ -507,8 +590,10 @@ Herstel: li  %130, #0x4800
         lv   %234, 21(%130)
         lv   %236, 22(%130)
         lv   %238, 23(%130)
+        add  %197, zero, #1             ; de processor heeft nu andere hoekpunten op deze plaatsen
+        add  %213, zero, #1
         rjmp Volgende
-        nop
+        add  %229, zero, #1
 
 ; ---- Snij: veelhoek %128 met %129 hoekpunten langs een rand; binnen is w/2 + x*%132/256 + y*%133/256 - %134 >= 0. Uitkomst weer in %128 en %129.
 Snij:   bez  %129, Terug                ; niets meer over

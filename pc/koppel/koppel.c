@@ -4,7 +4,11 @@
  *            de busmaster van de Vérité kan alleen lezen naar zijn invoer-FIFO, en de Voodoo is geen busmaster (specificatie, hoofdstuk 6)
  *   stand 2  de Vérité schrijft zelf in de wachtrij van de Voodoo; dat kan alleen met de RTL van dit project (pc/voodoo_host.sv)
  *   stand 3  als 1, maar wat voor de Voodoo is telt alleen mee in een controlesom: om te proberen zonder Voodoo
- * Met 0 beelden gaat hij door tot een toets. Opties: v = wissel op de beeldstraal, k = de Voodoo knipt alles weg op een regel na, zodat alleen het rekenen en de bus tellen.
+ *   stand 4  als 1, maar de Vérité geeft alleen omgerekende hoekpunten terug (vlag KORT) en de processor rekent de hellingen uit (kort() in reken.c): veel minder woorden terug over de bus
+ *   stand 5  als 4, met een controlesom van de woorden in plaats van een Voodoo
+ * Met 0 beelden gaat hij door tot een toets. Opties: v = wissel op de beeldstraal, k = de Voodoo knipt alles weg op een regel na, maar hij loopt de driehoeken dan nog wel af;
+ * n = de Voodoo krijgt alle registers maar tekent en wist niets, zodat alleen het rekenen en de bus tellen.
+ * p = bij stand 4 ook tonen waar de tijd blijft.
  * Met -DKAAL (en STAND en BEELDEN) draait het zonder DOS vanuit een ROM (kaal.asm): voor het meten in de simulatie, waar opstarten van DOS uren duurt.
  * De invoer-FIFO van de echte kaart is 32 woorden lang en de uitvoer-FIFO 8: het programma leest en schrijft daarom om en om, anders wachten beide kanten op elkaar. */
 #ifdef KAAL
@@ -97,16 +101,29 @@ static void begin(void) {                                                /* de b
 
 /* ---- stand 1: om en om schrijven en lezen. Het laatste register van een beeld is de wissel */
 static uint32_t adres; static int nog, klaar;
+static uint32_t rij[64]; static int rn, ingekort;                        /* stand 4: de woorden van een record dat nog niet af is */
+static int meet; static uint64_t duur[3], vorige;                        /* optie p: klokslagen voor schrijven naar de Vérité, lezen en opstellen */
+#define TEL(i) if (meet) { uint64_t nu = klok(); duur[i] += nu - vorige; vorige = nu; }
+static void haal_kort(void) {
+    int k = R8(0x41) & 15, i; keren++; if (!k) { leeg++; TEL(1) return; }
+    while (k--) { uint32_t w = *(volatile uint32_t *)reg; rij[rn++] = w; if (droog) som3 = (som3 ^ w) * 16777619u; }
+    TEL(1) k = kort(rij, rn); for (i = k; i < rn; i++) rij[i - k] = rij[i];
+    rn -= k; klaar = kort_wissels; TEL(2)
+}
 static inline void haal(void) {
+    if (ingekort) { haal_kort(); return; }
+  {
     int k = R8(0x41) & 15; keren++; if (!k) leeg++;
     while (k--) { uint32_t w = *(volatile uint32_t *)reg;
-        if (!nog) { adres = w & 0xFFFFFF; nog = w >> 24; } else { if (droog) som3 = ((som3 ^ adres) * 16777619u ^ w) * 16777619u; else ZET(adres, w); if (adres == 0x128) klaar++; adres += 4; nog--; } }
+        if (!nog) { adres = w & 0xFFFFFF; nog = w >> 24; } else { if (droog) som3 = ((som3 ^ adres) * 16777619u ^ w) * 16777619u; else ZET(doel(adres), w); if (adres == 0x128) klaar++; adres += 4; nog--; } }
+  }
 }
 static void stuur(const uint32_t *w, int n, int terug) {
     long t = 0;
     while (n) {
         int k = R8(0x40) & 63; if (k > n) k = n; if (!k) { vol++; if (++t > 50000000) fout("de Verite neemt niets meer aan"); } else t = 0; n -= k;
         { void *d = (void *)reg; __asm__ volatile("cld; rep; movsl" : "+c"(k), "+S"(w), "+D"(d) : : "memory", "cc"); }
+        if (ingekort) TEL(0)
         if (terug) haal();
     }
 }
@@ -114,41 +131,47 @@ static void stuur(const uint32_t *w, int n, int terug) {
 static uint32_t kamer[1024], knoop[NU * (1 + 8 * (2 * NV + 2))], a[64], b[64], c[16];
 int main(int n, char **v) {
 #ifdef KAAL
-    int stand = STAND, beelden = BEELDEN, i, k, nk = scene_kamer(kamer), nn = scene_knoop(knoop), vsync = 0; double p = .1; uint64_t t0, t1, t2, t3, som = 0;
+    int stand = STAND, beelden = BEELDEN, i, k, nk = scene_kamer(kamer), nn = scene_knoop(knoop), vsync = 0; double p = .1; uint64_t t0, t1, t2, t3, som = 0; int terug;
 #else
-    int stand = n > 1 ? atoi(v[1]) : 1, beelden = n > 2 ? atoi(v[2]) : 60, i, k, nk = scene_kamer(kamer), nn = scene_knoop(knoop), vsync = n > 4 && strchr(v[4], 'v'); double p = n > 3 ? atof(v[3]) : .1; uint64_t t0, t1, t2, t3, som = 0;
+    int stand = n > 1 ? atoi(v[1]) : 1, beelden = n > 2 ? atoi(v[2]) : 60, i, k, nk = scene_kamer(kamer), nn = scene_knoop(knoop), vsync = n > 4 && strchr(v[4], 'v'); double p = n > 3 ? atof(v[3]) : .1; uint64_t t0, t1, t2, t3, som = 0; int terug;
     setvbuf(stdout, 0, _IONBF, 0); if (!__djgpp_nearptr_enable()) fout("geen toegang tot het geheugen buiten het programma");
 #endif
-    droog = stand == 3;
-    if (stand) verite(); if (stand != 3) begin(); if (stand == 2) zet(vd, 0x44, 1);
+    droog = stand == 3 || stand == 5; ingekort = stand >= 4; terug = stand && stand != 2; if (ingekort) { scene_kort = KORT; nk = scene_kamer(kamer); nn = scene_knoop(knoop); }
+#ifndef KAAL
+    if (droog) { static uint32_t niets[0x100000 / 4]; voodoo = (volatile uint8_t *)niets; }      /* kort() schrijft altijd ergens heen: registers en geen texturen */
+#endif
+    if (stand) verite(); if (!droog) begin(); if (stand == 2) zet(vd, 0x44, 1);
 #ifdef KLEIN
-    ZET(0x11C, 1);                                                       /* zoals optie k */
+    ruil[0] = ruil[1] = 0x7C;                                            /* zoals optie n */
 #endif
 #ifndef KAAL
-    clock_t tik; if (n > 4 && strchr(v[4], 'k') && stand != 3) ZET(0x11C, 1);
+    clock_t tik; if (n > 4 && strchr(v[4], 'k') && !droog) ZET(0x11C, 1);
+    if (n > 4 && strchr(v[4], 'n') && !droog) ruil[0] = ruil[1] = 0x7C;      /* de helling van 1/w: de volgende driehoek schrijft hem toch weer */
+    meet = n > 4 && strchr(v[4], 'p');
     tik = clock();
 #endif
-    t0 = klok();
+    t0 = vorige = klok();
     for (i = 0; !beelden || i < beelden; i++) {
 #ifndef KAAL
         if (!beelden && kbhit()) { getch(); break; }
 #endif
         int na, nb, nc; t2 = klok(); na = scene_begin(p + i * .002, a), nb = scene_midden(p + i * .002, b); nc = scene_eind(vsync, c); const uint32_t *w[5] = { a, kamer, b, knoop, c }; int l[5] = { na, nk, nb, nn, nc };
         if (stand == 2) { c[nc++] = 2 | 2 << 8; c[nc++] = 1u << 24 | 1; c[nc++] = (i + 1) & 0xFFFF; l[4] = nc; }
-        for (k = 0; k < 5; k++) if (stand) stuur(w[k], l[k], stand != 2); else reken(w[k], l[k]);
+        for (k = 0; k < 5; k++) if (stand) stuur(w[k], l[k], terug); else reken(w[k], l[k]);
         t3 = klok(); som += t3 - t2;                                     /* zolang had dit beeld de processor nodig */
-        if (stand & 1) { while (klaar <= i) haal(); som += klok() - t3; }
+        if (terug) { while (klaar <= i) haal(); som += klok() - t3; }
     }
     beelden = i; if (!beelden) beelden = 1;
     if (stand == 2) { while (lees(vd, 0x44) >> 16 != ((unsigned)i & 0xFFFF)) leeg++; zet(vd, 0x44, 0); }
-    if (stand != 3) rust();
+    if (!droog) rust();
     t1 = klok();
 #ifndef KAAL
-    tik = clock() - tik; if (stand != 3) ZET(0x210, 0);                  /* het scherm weer aan de VGA */
+    tik = clock() - tik; if (!droog) ZET(0x210, 0);                  /* het scherm weer aan de VGA */
     if (tik > 0) zeg("%.2f beelden per seconde, ", (double)beelden * CLOCKS_PER_SEC / tik);
 #endif
     zeg("KOP stand %d: %d beelden, %lu klokslagen per beeld, waarvan %lu bezet\n", stand, beelden, (unsigned long)((t1 - t0) / beelden), (unsigned long)(som / beelden));
     if (stand) zeg("%d keer gekeken, %d keer niets, %d keer vol\n", keren, leeg, vol);
+    if (meet) zeg("per beeld: schrijven %lu, kijken en lezen %lu, opstellen %lu klokslagen\n", (unsigned long)(duur[0] / beelden), (unsigned long)(duur[1] / beelden), (unsigned long)(duur[2] / beelden));
     if (droog) zeg("controlesom %08lx\n", (unsigned long)som3);
     zeg("KLAAR\n"); return 0;
 }

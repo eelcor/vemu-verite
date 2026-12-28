@@ -5,6 +5,7 @@
 typedef struct { float x, y, w, s, t, r, g, b; float iw, S, T; int X, Y, kant; } hoek;
 static float m[12], hb, hh, mx, my, l[5], kr, kg, kb; static int ka;
 #define I(x) ((int32_t)lrintf(x))
+uint32_t ruil[2] = { 0x80, 0x124 };
 static float fl(uint32_t w) { union { uint32_t u; float f; } v; v.u = w; return v.f; }
 
 static void beeldplaats(hoek *h) {
@@ -29,7 +30,7 @@ static void driehoek(const hoek *a, const hoek *b, const hoek *c, int vlag, int 
     }
     ZET(0x34, I(a->S)); ZET(0x38, I(a->T)); ZET(0x3C, I(a->iw));
     ZET(0x54, I(PERX(S))); ZET(0x74, I(PERY(S))); ZET(0x58, I(PERX(T))); ZET(0x78, I(PERY(T))); ZET(0x5C, I(PERX(iw))); ZET(0x7C, I(PERY(iw)));
-    ZET(0x80, o < 0 ? 0x80000000u : 0);
+    ZET(ruil[0], o < 0 ? 0x80000000u : 0);
 }
 
 static float afstand(const hoek *h, int k) { return k == 4 ? h->w - 4 : k == 0 ? h->w - h->x : k == 1 ? h->w + h->x : k == 2 ? h->w - h->y : h->w + h->y; }
@@ -77,10 +78,28 @@ void reken(const uint32_t *w, int n) {
         uint32_t k = *w++; int a = k >> 8 & 0xFFFF;
         switch (k & 255) {
         case 1: w = veelhoek(w, a, k >> 24); break;
-        case 2: { const uint32_t *q = w + a; while (w < q) { uint32_t r = *w & 0xFFFFFF; for (i = *w++ >> 24; i; i--, r += 4) ZET(r, *w++); } break; }
+        case 2: { const uint32_t *q = w + a; while (w < q) { uint32_t r = *w & 0xFFFFFF; for (i = *w++ >> 24; i; i--, r += 4) ZET(doel(r), *w++); } break; }
         case 3: for (i = 0; i < 12; i++) m[i] = fl(*w++); break;
         case 4: hb = (int32_t)w[0]; hh = (int32_t)w[1]; mx = (int32_t)w[2]; my = (int32_t)w[3]; w += 4; break;
         case 5: for (i = 0; i < 5; i++) l[i] = fl(*w++); kr = (*w >> 16 & 255) * 4096.f; kg = (*w >> 8 & 255) * 4096.f; kb = (*w & 255) * 4096.f; ka = *w++ >> 24; break;
         }
     }
+}
+
+/* ---- de andere helft van KORT: de Vérité leverde omgerekende hoekpunten, hier komen de hellingen erbij */
+int kort_wissels;
+int kort(const uint32_t *w, int n) {
+    static hoek p[3]; static const uint8_t AANTAL[8] = { 0, 1, 1, 2, 1, 2, 2, 3 }; int i, af = 0; ka = 255;
+    while (af < n) {
+        uint32_t k = w[af]; int kleur = k >> 3 & 1, l = k >> 31 ? AANTAL[k & 7] * (4 + kleur) : (int)(k >> 24); const uint32_t *q = w + af + 1;
+        if (af + 1 + l > n) break;
+        af += 1 + l;
+        if (!(k >> 31)) { uint32_t r = k & 0xFFFFFF; for (i = 0; i < l; i++, r += 4) { ZET(doel(r), q[i]); if (r == 0x128) kort_wissels++; } continue; }
+        for (i = 0; i < 3; i++) if (k >> i & 1) {
+            hoek *h = &p[i]; h->X = q[0] >> 16; h->Y = q[0] & 0xFFFF; h->S = (int32_t)q[1]; h->T = (int32_t)q[2]; h->iw = (int32_t)q[3]; q += 4;
+            if (kleur) { h->r = (int32_t)(q[0] >> 21 << 9); h->g = (int32_t)((q[0] >> 10 & 0x7FF) << 9); h->b = (int32_t)((q[0] & 0x3FF) << 10); q++; }
+        }
+        driehoek(&p[0], &p[1], &p[2], kleur ? KLEUR : 0, 0);
+    }
+    return af;
 }

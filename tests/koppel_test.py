@@ -11,7 +11,12 @@ fout = n = 0; B, H = K.B, K.H
 
 
 def toets(naam, goed, tekst=""):
-    global fout, n; n += 1; fout += not goed; print(("OK    " if goed else "FOUT  ") + naam + (": " + tekst if tekst else ""))
+    global fout, n; n += 1; fout += not goed; print(("OK    " if goed else "FOUT  ") + ("KORT, " if K.EXTRA[0] else "") + naam + (": " + tekst if tekst else ""))
+
+
+def regs_van(w):
+    """wat de Voodoo krijgt; met KORT nadat de processor de hellingen heeft uitgerekend"""
+    import koppel_dos as D; u, _ = K.vemu(w); return D.kort(u) if K.EXTRA[0] else K.registers(u)
 
 
 def s32(x): return ((x & 0xFFFFFFFF) ^ 1 << 31) - (1 << 31)
@@ -62,7 +67,7 @@ def los():
         f = (900, 200, 40, 3000)[i % 4]; mid = np.array([-np.sin(.35), np.cos(.35), .17]) * w.uniform(5, f) + w.normal(0, f / 6, 3); h = [mid + w.normal(0, f / 3 if i % 8 < 4 else f / 60, 3) for _ in range(3)]
         st = w.uniform(-3, 3, (3, 2)) + w.integers(-40, 40, 2); p.append([(*map(lambda x: float(np.float32(x)), (*a, *b)),) for a, b in zip(h, st)])
         q += K.door([(0x148, i)]) + K.veelhoek(p[-1], K.HERHAAL)
-    regs = K.registers(K.vemu(q)[0]); per, nu = {}, None
+    regs = regs_van(q); per, nu = {}, None
     st = {}
     for r, x in regs:
         st[r] = x
@@ -84,17 +89,17 @@ def richting():
     for naam, p, v, k in (("waaier", rond, 0, 4), ("strook", strook, K.STROOK, 6)):
         for f, keer, wil in ((0, 0, k), (K.KEER, 0, k), (K.KEER | K.ANDERSOM, 0, 0), (K.KEER, 1, 0), (K.KEER | K.ANDERSOM, 1, k)):
             q = [(-x, *r) for x, *r in p] if keer else p
-            d = K.driehoeken(K.registers(K.vemu(K.venster() + K.matrix(m) + K.veelhoek(q, v | f))[0])); toets("%s, vlaggen %d%s: %d driehoeken" % (naam, f, ", gespiegeld" if keer else "", wil), len(d) == wil)
+            d = K.driehoeken(regs_van(K.venster() + K.matrix(m) + K.veelhoek(q, v | f))); toets("%s, vlaggen %d%s: %d driehoeken" % (naam, f, ", gespiegeld" if keer else "", wil), len(d) == wil)
 
 
 def kleuren():
     m = K.kijk((0, 0, 0), (0, 0)); p = [(-30, 100, -20, 0, 0), (30, 100, -20, 1, 0), (0, 100, 30, 0, 1)]; kl = (0xFF102030, 0x80F0E0D0, 0x00407F08)
-    r = K.driehoeken(K.registers(K.vemu(K.venster() + K.matrix(m) + K.veelhoek([(*a, k) for a, k in zip(p, kl)], K.KLEUR))[0]))[0]
+    r = K.driehoeken(regs_van(K.venster() + K.matrix(m) + K.veelhoek([(*a, k) for a, k in zip(p, kl)], K.KLEUR)))[0]
     def op(r, i, a): x, y = B / 2 + a[0] / 100 * B / 2, H / 2 - a[2] / 100 * B / 2; g = lambda o: s32(r[o + 4 * i]); return (g(0x20) + g(0x40) * (x - s16(r[8]) / 16) + g(0x60) * (y - s16(r[12]) / 16)) / 4096
-    f = max(abs(op(r, i, a) - (k >> s & 255)) for a, k in zip(p, kl) for i, s in ((0, 16), (1, 8), (2, 0), (4, 24))); toets("kleur per hoekpunt", f < .5, "meest %.3f" % f)
+    f = max(abs(op(r, i, a) - (k >> s & 255)) for a, k in zip(p, kl) for i, s in ((0, 16), (1, 8), (2, 0), (4, 24))[:3 if K.EXTRA[0] else 4]); toets("kleur per hoekpunt", f < .5, "meest %.3f" % f)
     l = np.array([.36, -.48, .8]); nm = [(0, -1, 0), (.6, 0, .8), (0, 1, 0)]
-    r = K.driehoeken(K.registers(K.vemu(K.venster() + K.matrix(m) + K.licht(l, .25, .5, 0x80C86432) + K.veelhoek([(*a, *q) for a, q in zip(p, nm)], K.LICHT))[0]))[0]
-    f = max(abs(op(r, i, a) - c * (.25 + .5 * max(0, l @ q))) for a, q in zip(p, nm) for i, c in ((0, 200), (1, 100), (2, 50))); f = max(f, *(abs(op(r, 4, a) - 128) for a in p)); toets("licht per hoekpunt", f < .5, "meest %.3f" % f)
+    r = K.driehoeken(regs_van(K.venster() + K.matrix(m) + K.licht(l, .25, .5, 0x80C86432) + K.veelhoek([(*a, *q) for a, q in zip(p, nm)], K.LICHT)))[0]
+    f = max(abs(op(r, i, a) - c * (.25 + .5 * max(0, l @ q))) for a, q in zip(p, nm) for i, c in ((0, 200), (1, 100), (2, 50))); f = max(f, *(abs(op(r, 4, a) - (255 if K.EXTRA[0] else 128)) for a in p)); toets("licht per hoekpunt", f < .5, "meest %.3f" % f)
 
 
 def door():
@@ -119,5 +124,16 @@ def processor():
         toets("processor naast Vérité op stand %.2f" % q, abs(len(d) - len(e)) <= 5 and (f > 24).mean() < .005, "%d en %d driehoeken, %.2f%% van de punten duidelijk anders" % (len(d), len(e), 100 * (f > 24).mean()))
 
 
+def ingekort():
+    """KORT: zelfde beeld, veel minder woorden, en het maakt niet uit in welke brokken de processor leest"""
+    import koppel_dos as D
+    for q in (.1, .45, .8):
+        u, k = K.vemu(D.stroom(q))[0], K.vemu(D.stroom(q, 0, 1))[0]; r = D.kort(k); d, e = K.driehoeken(K.registers(u)), K.driehoeken(r); f = np.abs(K.teken(d)[0].astype(int) - K.teken(e)[0]).max(2)
+        toets("KORT op stand %.2f" % q, abs(len(d) - len(e)) <= 5 and (f > 24).mean() < .005 and len(k) * 3 < len(u), "%d en %d driehoeken, %d in plaats van %d woorden, %.2f%% van de punten duidelijk anders" % (len(d), len(e), len(k), len(u), 100 * (f > 24).mean()))
+    toets("KORT in brokken gelezen", all(D.kort(k, s) == r for s in (1, 7, 8)))
+
+
+import shutil
+if shutil.which("cc"): K.EXTRA[0] = K.KORT; los(); richting(); kleuren(); K.EXTRA[0] = 0; ingekort()
 los(); richting(); kleuren(); door(); beeld(); processor()
 print("%d toetsen, %d fouten" % (n, fout)); sys.exit(fout > 0)

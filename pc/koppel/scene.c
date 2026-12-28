@@ -6,13 +6,13 @@
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
-static uint32_t *o;
+static uint32_t *o; int scene_kort;
 static void f(double x) { union { float f; uint32_t u; } v; v.f = (float)x; *o++ = v.u; }
 static void w(uint32_t x) { *o++ = x; }
 static void door(int n) { w(2 | (uint32_t)n << 9); }                    /* n registers, elk met reg() */
 static void reg(uint32_t r, uint32_t d) { w(r | 1u << 24); w(d); }
 
-static void vak(double p[4][5], int om) { int i, j; w(1 | 4 << 8 | (uint32_t)(HERHAAL | KEER) << 24); for (i = 0; i < 4; i++) for (j = 0; j < 5; j++) f(p[om ? 3 - i : i][j]); }
+static void vak(double p[4][5], int om) { int i, j; w(1 | 4 << 8 | (uint32_t)(HERHAAL | KEER | scene_kort) << 24); for (i = 0; i < 4; i++) for (j = 0; j < 5; j++) f(p[om ? 3 - i : i][j]); }
 int scene_kamer(uint32_t *uit) {
     static const int H[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } }; int i, j, k, m, t; double p[4][5]; o = uit;
     door(2); reg(0x30C, 0); reg(0x104, ALLEENTEX);
@@ -43,7 +43,7 @@ int scene_knoop(uint32_t *uit) {
             norm(d); q = n[e][0] * d[0] + n[e][1] * d[1] + n[e][2] * d[2]; for (k = 0; k < 3; k++) n[e][k] -= d[k] * q;
             norm(n[e]); for (k = 0; k < 3; k++) b[e][k] = d[(k + 1) % 3] * n[e][(k + 2) % 3] - d[(k + 2) % 3] * n[e][(k + 1) % 3];
         }
-        w(1 | (2 * NV + 2) << 8 | (uint32_t)(STROOK | LICHT | HERHAAL | KEER) << 24);
+        w(1 | (2 * NV + 2) << 8 | (uint32_t)(STROOK | LICHT | HERHAAL | KEER | scene_kort) << 24);
         for (j = 0; j <= NV; j++) for (e = 1; e >= 0; e--) {
             double a = j * 2 * M_PI / NV, m[3]; for (k = 0; k < 3; k++) m[k] = n[e][k] * cos(a) + b[e][k] * sin(a);
             for (k = 0; k < 3; k++) f(c[e][k] * 26 + 8 * m[k]);
