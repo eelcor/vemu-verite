@@ -28,6 +28,10 @@ def veelhoek(punten, vlag=0):
     o = [1 | len(punten) << 8 | (vlag | EXTRA[0]) << 24]
     for p in punten: o += fl(*p[:5]) + ([p[5]] if vlag & KLEUR else fl(*p[5:8]) if vlag & LICHT else [])
     return o
+def bewaar(adres, veelhoeken):
+    """veelhoeken (lijst van uitkomsten van veelhoek()) in het geheugen van de Vérité zetten"""
+    return [6 | len(veelhoeken) << 8, adres] + [w for v in veelhoeken for w in v]
+def speel(adres): return [7, adres]
 def door(paren):
     """losse registers van de Voodoo, in volgorde met de driehoeken"""
     w = [x for r, d in paren for x in (r | 1 << 24, d & 0xFFFFFFFF)]; return [2 | len(w) << 8] + w

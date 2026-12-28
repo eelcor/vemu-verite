@@ -5,7 +5,7 @@ pixelpijplijn, in een pc van 1997, twee jaar voor de GeForce 256. Dit draait nu,
 
 ![De Vérité rekent, de Voodoo tekent](schermen/koppeling.jpg)
 
-*Van de kaart: elke hoek, elke belichting en elke helling in dit beeld is uitgerekend door de Vérité, elk beeldpunt is getekend door de Voodoo.*
+*Van de kaart: de Vérité haalt de vormen uit zijn eigen geheugen, rekent ze om en belicht ze; de processor doet de hellingen en de Voodoo tekent elk beeldpunt.*
 
 ## Wat de Vérité doet
 
@@ -21,8 +21,9 @@ Ja, maar alleen met de processor als doorgeefluik:
 - De Voodoo 1 haalt zelf niets op.
 - De invoer-FIFO is 32 woorden lang en de uitvoer-FIFO 8 `[S]`. Een programma moet daarom om en om schrijven en lezen, anders wachten beide kanten op elkaar.
 
-Er zijn twee vormen. In de eerste komen er kant-en-klare driehoeken terug (stand 1). In de tweede komen alleen de omgerekende, belichte en geknipte hoekpunten terug, elk een keer en alleen als er een zichtbare driehoek aan vastzit;
+Er zijn drie manieren. In de eerste komen er kant-en-klare driehoeken terug (stand 1). Bij de tweede komen alleen de omgerekende, belichte en geknipte hoekpunten terug, elk een keer en alleen als er een zichtbare driehoek aan vastzit;
 de processor rekent dan nog de hellingen uit (stand 4). Dat scheelt driekwart van het lezen: 7.804 in plaats van 31.146 woorden per beeld.
+Bij de derde staan de vormen bovendien in het geheugen van de Vérité (stand 6). Ze gaan er een keer heen; daarna zijn per beeld alleen de matrices, het licht en de textuurkeuze nodig: 71 woorden in plaats van 18.065.
 
 `pc/koppel/koppel.c` (KOP.EXE) doet het zo. Een echte Voodoo wil daarnaast zijn klok en DAC ingesteld hebben, zoals Glide doet; dat doet dit programma niet `[A]`.
 
@@ -30,18 +31,19 @@ de processor rekent dan nog de hellingen uit (stand 4). Dat scheelt driekwart va
 
 Gemeten op onze kaart `[M]` (28 december 2026; z86 op 76 MHz, Vérité op 100 MHz, Voodoo op 50 MHz). De proefscène heeft 2.304 hoekpunten en ongeveer 1.000 zichtbare driehoeken per beeld.
 
-| | de processor rekent zelf | Vérité, hele driehoeken terug | Vérité, alleen hoekpunten terug |
-|---|---|---|---|
-| 640x480, alles getekend | 19,7 beelden per seconde | 19,7 | 19,7 |
-| de Voodoo tekent niets | 77,5 beelden per seconde | 42,3 | 71,4 tot 72,8 |
-| klokslagen van de processor per beeld, zonder tekenen | 983.000 | 1.798.000 | 1.043.000 tot 1.051.000 |
-| woorden terug over PCI, per beeld | - | 31.146 | 7.804 |
-| klokslagen van de Vérité per beeld (RTL) | - | 371.000 | 307.000 |
+| | de processor rekent zelf | Vérité, hele driehoeken terug | Vérité, alleen hoekpunten terug | hetzelfde, vormen in de Vérité |
+|---|---|---|---|---|
+| 640x480, alles getekend | 19,7 beelden per seconde | 19,7 | 19,7 | 19,7 |
+| de Voodoo tekent niets | 77,5 beelden per seconde | 42,3 | 71,4 tot 72,8 | **82,7** |
+| klokslagen van de processor per beeld, zonder tekenen | 979.000 tot 983.000 | 1.798.000 | 1.043.000 tot 1.050.000 | **921.000** |
+| woorden naar de Vérité, per beeld | - | 18.065 | 18.065 | 71 |
+| woorden terug over PCI, per beeld | - | 31.146 | 7.804 | 7.804 |
+| klokslagen van de Vérité per beeld (RTL) | - | 371.000 | 307.000 | 348.000 |
 
-**Alleen hoekpunten terugsturen is ruim anderhalf keer zo snel als hele driehoeken, maar nog steeds 6 tot 7% trager dan zelf rekenen.** Met beeld maakt het niets uit: de Voodoo is dan de rem.
+**Met de vormen in de Vérité is de combinatie voor het eerst sneller dan de processor alleen: 6% minder klokslagen per beeld.** Met beeld maakt het niets uit: de Voodoo is dan de rem.
 
-Waar de tijd van de processor blijft bij alleen hoekpunten (ongeveer; het meten zelf kost ook tijd): 19% schrijven naar de Vérité, 33% kijken en lezen, en 48% de hellingen uitrekenen en de driehoeken naar de Voodoo schrijven. Dat laatste moet de processor
-ook als hij alles zelf doet. Er is dus alleen winst als het schrijven en lezen goedkoper is dan het omrekenen en belichten, en dat is hier net niet zo.
+Waar de tijd van de processor dan blijft (ongeveer; het meten zelf kost ook tijd): bijna niets aan schrijven, 43% aan kijken, wachten en lezen, en 56% aan de hellingen en het schrijven naar de Voodoo. Dat laatste moet de processor ook als hij alles zelf doet,
+dus meer dan ongeveer 40% winst zit er met een Voodoo 1 niet in. Bijna de helft van de keren dat de processor kijkt, staat er nog niets klaar (1.340 van de 2.710 per beeld); in die tijd zou een spel iets anders kunnen doen.
 
 Op een echte pc uit 1997 is lezen over PCI ook traag en is een Pentium sneller dan onze processor; daar valt het waarschijnlijk nadeliger uit `[A]`.
 
@@ -49,9 +51,8 @@ Op een echte pc uit 1997 is lezen over PCI ook traag en is een Pentium sneller d
 
 Wat in 1997 nog meer had kunnen helpen, en hier nog niet is gebouwd:
 
-1. **De vorm in het geheugen van de Vérité bewaren.** De punten van de scène veranderen niet, alleen de matrix. Nu gaan er elk beeld 18.065 woorden heen; het hadden er een paar honderd kunnen zijn.
-2. **Niet hoeven kijken.** De Vérité zet de uitkomst in zijn eigen geheugen, en de processor haalt hem in een keer op, als hij er toch aan toe is.
-3. **Een Voodoo 2** (1998). Die rekent de hellingen zelf uit en wil alleen hoekpunten hebben: de helft van het overgebleven werk.
+1. **Niet hoeven kijken.** De Vérité zet de uitkomst in zijn eigen geheugen, en de processor haalt hem in een keer op, als hij er toch aan toe is.
+2. **Een Voodoo 2** (1998). Die rekent de hellingen zelf uit en wil alleen hoekpunten hebben: de helft van het overgebleven werk.
 
 ## Met de korte wachtrij van een echte kaart, en met een rechtstreekse verbinding
 
@@ -63,12 +64,14 @@ gemeten: de uitvoer van de Vérité gaat dan zonder tussenkomst van de processor
 | de processor rekent zelf | 951.000 | 951.000 |
 | de Vérité rekent, hele driehoeken terug (1997) | 1.947.000 | 1.947.000 |
 | de Vérité rekent, alleen hoekpunten terug (1997) | 1.168.000 | 1.168.000 |
+| hetzelfde, met de vormen in de Vérité (1997) | 903.000 | 903.000 |
 | de Vérité rekent, rechtstreeks naar de Voodoo | 909.000 | 456.000 |
 
 Twee beelden per meting, processor op 50 MHz, Vérité op 98 MHz. De getallen zijn niet naast die van de kaart te leggen: het geheugen antwoordt hier anders. Naast elkaar wel:
 
 - Met de korte FIFO's is de versie met hele driehoeken **twee keer zo traag** als zelf rekenen. De processor staat vooral te kijken of er weer plaats is (8.145 van de 10.763 keer was de invoer vol).
 - Met alleen hoekpunten is dat bijna weg (354 van de 2.820 keer vol), en scheelt het nog **23%** met zelf rekenen.
+- Met de vormen in de Vérité is de combinatie ook met de korte FIFO's **5% sneller** dan zelf rekenen.
 - Rechtstreeks houdt de processor **ruim de helft van zijn tijd over**, bijvoorbeeld voor het spel zelf. Het beeld is nauwelijks eerder klaar, waarschijnlijk doordat de Voodoo
   bij deze ene meting het beeld wel wegknipte maar de driehoeken nog afliep `[A]`.
 

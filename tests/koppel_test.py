@@ -133,7 +133,17 @@ def ingekort():
     toets("KORT in brokken gelezen", all(D.kort(k, s) == r for s in (1, 7, 8)))
 
 
+def bewaard():
+    """vormen in het geheugen van de Vérité: precies dezelfde uitvoer als wanneer ze elk beeld door de FIFO gaan"""
+    import koppel_dos as D
+    for kort in (0, 1):
+        q = (.1, .45, .8); a = [x for p in q for x in K.vemu(D.stroom(p, 0, kort))[0]]; per = [D.stroom(p, 0, kort, 1) for p in q]; b = K.vemu(D.stroom(0, 0, kort, None) + [x for w in per for x in w])[0]
+        toets("bewaarde vormen%s: zelfde uitvoer" % (", KORT" if kort else ""), a == b, "%d woorden per beeld in plaats van %d" % (len(per[0]), len(D.stroom(.1))))
+    m = K.kijk((0, 0, 0), (0, 0)); p = [(-30, 100, -20, 5.25, 0), (30, 100, -20, 6, 0), (0, 100, 30, 5, 1), (-60, 90, 10, -3, 2)]; v = [K.veelhoek([(*a, 0xFF102030 * (i + 1) & 0xFFFFFFFF) for i, a in enumerate(p)], K.KLEUR | f) for f in (0, K.STROOK, K.HERHAAL)] + [K.veelhoek(p)]
+    kop = K.venster() + K.matrix(m); a = K.vemu(kop + [x for w in v for x in w])[0]; b = K.vemu(kop + K.bewaar(0x5000, v) + K.speel(0x5000) * 2)[0]; toets("bewaarde veelhoeken met kleur, twee keer gespeeld", b == a + a and len(a) > 0)
+
+
 import shutil
-if shutil.which("cc"): K.EXTRA[0] = K.KORT; los(); richting(); kleuren(); K.EXTRA[0] = 0; ingekort()
+if shutil.which("cc"): K.EXTRA[0] = K.KORT; los(); richting(); kleuren(); K.EXTRA[0] = 0; ingekort(); bewaard()
 los(); richting(); kleuren(); door(); beeld(); processor()
 print("%d toetsen, %d fouten" % (n, fout)); sys.exit(fout > 0)

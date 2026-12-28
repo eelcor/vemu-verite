@@ -5,7 +5,7 @@
   python3 tools/koppel_dos.py schijf dos.img doel.img CWSDPMI.EXE [uitvoermap]     (CWSDPMI is de DPMI-beheerder van DJGPP, niet meegeleverd)
   python3 tools/koppel_dos.py rom uitvoermap STAND BEELDEN [k]  hetzelfde programma zonder DOS en zonder texturen te laden, voor +bios en +dmemin van pc/tb_dos.sv
   python3 tools/koppel_dos.py opstart schijf.img doel.img STAND BEELDEN     KOP.EXE in plaats van de opdrachtregel, voor de simulatie
-  python3 tools/koppel_dos.py qemu schijf.img [beelden] [stand]    stand 3 (of 5) in QEMU met vemu als Vérité: elk woord dat het programma terugkrijgt, telt mee in een controlesom
+  python3 tools/koppel_dos.py qemu schijf.img [beelden] [stand]    stand 3 (of 5 of 7) in QEMU met vemu als Vérité: elk woord dat het programma terugkrijgt, telt mee in een controlesom
   python3 tools/koppel_dos.py beeld dmem.txt uit.png [begin]   het beeld uit het geheugen van de Voodoo (+dmem van pc/tb_dos.sv) naast het rekenmodel"""
 import os, subprocess, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(R, "tools"))
@@ -34,10 +34,11 @@ def kort(w, stuk=0):
         if e >= len(w) and not k: raise SystemExit("kapotte stroom bij %d" % i)
         e = min(len(w), e + (stuk or 1))
     return [(q[k][0], q[k][1]) for k in range(n.value)]
-def stroom(p, vsync=0, ingekort=0):
-    """de woorden van beeld p zoals KOP.EXE ze maakt"""
+def stroom(p, vsync=0, ingekort=0, bewaard=0):
+    """de woorden van beeld p zoals KOP.EXE ze maakt; bewaard=1: met de vormen al in de Vérité, bewaard=None: de woorden die ze daar zetten"""
     import ctypes as C; LIB or LIB.append(eigen()); l = LIB[0]; C.c_int.in_dll(l, "scene_kort").value = K.KORT * ingekort; b = (C.c_uint32 * 40000)(); o = []
-    for f, a in ((l.scene_begin, (p,)), (l.scene_kamer, ()), (l.scene_midden, (p,)), (l.scene_knoop, ()), (l.scene_eind, (vsync,))): o += b[:f(*a, b)]
+    if bewaard is None: return b[:l.scene_bewaar(b)]
+    for f, a in ((l.scene_begin, (p,)), (l.scene_speel_kamer if bewaard else l.scene_kamer, ()), (l.scene_midden, (p,)), (l.scene_speel_knoop if bewaard else l.scene_knoop, ()), (l.scene_eind, (vsync,))): o += b[:f(*a, b)]
     return o
 def reken(w):
     """reken.c op deze woorden: (register, waarde)"""
@@ -77,7 +78,9 @@ if __name__ == "__main__":
                 while time.time() - t < 60 and not re.search("controlesom|KOP: |error", s): time.sleep(.5); s = pc.scherm(); s = s if isinstance(s, str) else "\n".join(s)
             finally: pc.stop()
         print("\n".join(x.rstrip() for x in s.split("\n") if x.strip())); h = 2166136261
-        if st == 5:
+        if st == 7:
+            for w in K.vemu(stroom(0, 0, 1, None) + [x for i in range(n) for x in stroom(.1 + .002 * i, 0, 1, 1)])[0]: h = (h ^ w) * 16777619 & 0xFFFFFFFF
+        elif st == 5:
             for w in [x for i in range(n) for x in K.vemu(stroom(.1 + .002 * i, 0, 1))[0]]: h = (h ^ w) * 16777619 & 0xFFFFFFFF
         else:
           for r, w in [x for i in range(n) for x in K.registers(K.vemu(stroom(.1 + .002 * i))[0])]: h = ((h ^ r) * 16777619 & 0xFFFFFFFF ^ w) * 16777619 & 0xFFFFFFFF

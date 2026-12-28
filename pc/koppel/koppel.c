@@ -6,6 +6,8 @@
  *   stand 3  als 1, maar wat voor de Voodoo is telt alleen mee in een controlesom: om te proberen zonder Voodoo
  *   stand 4  als 1, maar de Vérité geeft alleen omgerekende hoekpunten terug (vlag KORT) en de processor rekent de hellingen uit (kort() in reken.c): veel minder woorden terug over de bus
  *   stand 5  als 4, met een controlesom van de woorden in plaats van een Voodoo
+ *   stand 6  als 4, maar de vormen staan in het geheugen van de Vérité: per beeld gaan er alleen matrices, licht en textuurkeuze heen
+ *   stand 7  als 6, met een controlesom
  * Met 0 beelden gaat hij door tot een toets. Opties: v = wissel op de beeldstraal, k = de Voodoo knipt alles weg op een regel na, maar hij loopt de driehoeken dan nog wel af;
  * n = de Voodoo krijgt alle registers maar tekent en wist niets, zodat alleen het rekenen en de bus tellen.
  * p = bij stand 4 ook tonen waar de tijd blijft.
@@ -128,7 +130,7 @@ static void stuur(const uint32_t *w, int n, int terug) {
     }
 }
 
-static uint32_t kamer[1024], knoop[NU * (1 + 8 * (2 * NV + 2))], a[64], b[64], c[16];
+static uint32_t kamer[1024], knoop[1024 + NU * (1 + 8 * (2 * NV + 2))], a[64], b[64], c[16];
 int main(int n, char **v) {
 #ifdef KAAL
     int stand = STAND, beelden = BEELDEN, i, k, nk = scene_kamer(kamer), nn = scene_knoop(knoop), vsync = 0; double p = .1; uint64_t t0, t1, t2, t3, som = 0; int terug;
@@ -136,11 +138,11 @@ int main(int n, char **v) {
     int stand = n > 1 ? atoi(v[1]) : 1, beelden = n > 2 ? atoi(v[2]) : 60, i, k, nk = scene_kamer(kamer), nn = scene_knoop(knoop), vsync = n > 4 && strchr(v[4], 'v'); double p = n > 3 ? atof(v[3]) : .1; uint64_t t0, t1, t2, t3, som = 0; int terug;
     setvbuf(stdout, 0, _IONBF, 0); if (!__djgpp_nearptr_enable()) fout("geen toegang tot het geheugen buiten het programma");
 #endif
-    droog = stand == 3 || stand == 5; ingekort = stand >= 4; terug = stand && stand != 2; if (ingekort) { scene_kort = KORT; nk = scene_kamer(kamer); nn = scene_knoop(knoop); }
+    droog = stand == 3 || stand == 5 || stand == 7; ingekort = stand >= 4; terug = stand && stand != 2; if (ingekort) { scene_kort = KORT; nk = scene_kamer(kamer); nn = scene_knoop(knoop); }
 #ifndef KAAL
     if (droog) { static uint32_t niets[0x100000 / 4]; voodoo = (volatile uint8_t *)niets; }      /* kort() schrijft altijd ergens heen: registers en geen texturen */
 #endif
-    if (stand) verite(); if (!droog) begin(); if (stand == 2) zet(vd, 0x44, 1);
+    if (stand) verite(); if (stand >= 6) { stuur(knoop, scene_bewaar(knoop), 0); nk = scene_speel_kamer(kamer); nn = scene_speel_knoop(knoop); } if (!droog) begin(); if (stand == 2) zet(vd, 0x44, 1);
 #ifdef KLEIN
     ruil[0] = ruil[1] = 0x7C;                                            /* zoals optie n */
 #endif

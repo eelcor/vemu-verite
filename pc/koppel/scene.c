@@ -53,6 +53,17 @@ int scene_knoop(uint32_t *uit) {
     return o - uit;
 }
 
+/* de vormen in het geheugen van de Vérité: vloer en plafond (32 vakken), muren (16) en de knoop (96 stroken). Per beeld gaan er dan alleen matrices, licht en textuurkeuze heen */
+enum { LIJST1 = 0x10000, LIJST2 = 0x12000, LIJST3 = 0x14000, VLOER = 32 * (1 + 4 * 5), MUUR = 16 * (1 + 4 * 5) };
+int scene_bewaar(uint32_t *uit) {
+    static uint32_t k[1024]; int i; uint32_t *q = uit; scene_kamer(k);
+    *q++ = 6 | 32 << 8; *q++ = LIJST1; for (i = 0; i < VLOER; i++) *q++ = k[5 + i];
+    *q++ = 6 | 16 << 8; *q++ = LIJST2; for (i = 0; i < MUUR; i++) *q++ = k[10 + VLOER + i];
+    *q++ = 6 | NU << 8; *q++ = LIJST3; return q - uit + scene_knoop(q);
+}
+int scene_speel_kamer(uint32_t *uit) { o = uit; door(2); reg(0x30C, 0); reg(0x104, ALLEENTEX); w(7); w(LIJST1); door(2); reg(0x30C, TEXSTAP); reg(0x104, ALLEENTEX); w(7); w(LIJST2); return o - uit; }
+int scene_speel_knoop(uint32_t *uit) { o = uit; w(7); w(LIJST3); return o - uit; }
+
 static void matrix(double m[3][4]) { int k; w(3); for (k = 0; k < 4; k++) { f(m[0][k]); f(m[1][k]); } for (k = 0; k < 4; k++) f(m[2][k]); }
 /* het begin van beeld p (0 tot 1): wissen, beeldmaat, kijkrichting */
 static double M[3][4];

@@ -7,6 +7,7 @@ uint16_t scene_textuur(int k, int s, int t);
 extern int scene_kort;                                                   /* zet de vlag KORT bij alle veelhoeken */
 int kort(const uint32_t *w, int n);                                      /* leest wat de Vérité met KORT teruggeeft en stelt de driehoeken op; geeft hoeveel woorden er op zijn */
 extern int kort_wissels;
+int scene_bewaar(uint32_t *uit), scene_speel_kamer(uint32_t *uit), scene_speel_knoop(uint32_t *uit);   /* eenmalig alle vormen naar de Vérité, en ze per beeld laten tekenen */
 void reken(const uint32_t *w, int n);                                    /* wat microcode/koppel.s doet, op de processor */
 /* waar de registers van de Voodoo staan. Met KOPPEL_LOG komt elke schrijfopdracht in een lijst, voor de toets */
 /* optie n: het register dat een driehoek start en dat wat het beeld wist worden een register dat niets doet, zodat alleen het rekenen en de bus tellen */

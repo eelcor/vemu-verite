@@ -6,13 +6,16 @@
 ;   3 matrix     xx yx  xy yy  xz yz  xt yt  wx wy  wz wt: x' en y' liggen in beeld als ze tussen -w en w liggen, w = afstand
 ;   4 beeld      halve breedte en hoogte, midden x en y, alle vier in 1/16 punt (gehele getallen; halve hoogte negatief = y omhoog)
 ;   5 licht      richting x y z, omgevingslicht, sterkte (floats), kleur 0xAARRGGBB
+;   6 bewaar     aantal veelhoeken, dan het adres (veelvoud van 8, vanaf 0x5000) en die veelhoeken: omgezet naar vaste komma in het geheugen
+;   7 speel      adres van een bewaarde lijst: tekent hem met de matrix en het licht van nu
 ; Vlaggen: 1 STROOK (anders waaier), 2 KLEUR, 4 HERHAAL (hele herhalingen van de textuur eraf), 8 KEER (alleen tegen de klok in tekenen), 16 LICHT, 32 ANDERSOM (met KEER: juist met de klok mee),
 ;          64 KORT (alleen hoekpunten terug; de processor rekent de hellingen uit)
 ; Uitvoer (FIFO): kopwoord (registeradres in bytes | aantal << 24) en zoveel waarden voor opeenvolgende registers van de Voodoo.
 ;   Met KORT per zichtbare driehoek: kopwoord 0x80000000 | 8 bij kleur | welke van de plaatsen 0, 1 en 2 een nieuw hoekpunt krijgen (bits 0 tot 2), en dan van elk nieuw hoekpunt
 ;   X << 16 | Y (1/16 punt), S/w, T/w (14.18), 1/w (2.30) en bij kleur R 8.3 | G 8.3 | B 8.2 (alfa gaat niet mee). De driehoek is die van de drie plaatsen.
 ; s en t tellen in hele texturen. Het voorste vlak ligt op w = 4; 1/w van de Voodoo is 4/w. Geen Z: de Voodoo moet op zijn W-buffer staan.
-; Geheugen: 0x4000 en 0x4400 veelhoeken bij het afknippen, 0x4800 bewaarde hoekpunten.
+; Geheugen: 0x4000 en 0x4400 veelhoeken bij het afknippen, 0x4800 bewaarde hoekpunten, vanaf 0x5000 vrij voor lijsten.
+; Een lijst: per veelhoek het kopwoord en 0, per hoekpunt x y  z 0 (16.16)  s t (11.20) en dan kleur 0, of nx ny  nz 0 (16.16); aan het eind 0 0.
 ;
 ; Een hoekpunt is een venster van 16 registers (%192, %208 en %224):
 ;   0 X  1 Y (1/16 punt)   2 S/w  3 T/w (14.18)   4 1/w (2.30)   5 nog niet verstuurd (KORT)   6 R  7 A  8 G  9 B (12.12)   10 x  11 y  12 w (16.16)   13 kant   14 s  15 t (11.20)
@@ -25,7 +28,7 @@
         add  %243, %243, #0x08
         lui  %244, #0x300               ; S T W vanaf 0x34, 0x54 en 0x74, de laatste met de opdracht erbij
         add  %244, %244, #0x34
-        add  %245, %244, #0x20
+        add  %245, zero, zero           ; waar de hoekpunten vandaan komen: 0 = FIFO, anders het adres in een lijst
         lui  %246, #0x400
         add  %246, %246, #0x74
         lui  %247, #0x1F00              ; alles: 31 registers vanaf 0x08
@@ -41,7 +44,9 @@
         addv %230, zero, zero
         addv %232, zero, zero
 
-Lus:    add  %128, fifo, zero
+Lus:    bnez %245, Lijst
+        nop
+        add  %128, fifo, zero
         and  %129, %128, #255
         sub  %130, %129, #1
         sr   %249, %128, #8
@@ -55,8 +60,83 @@ Lus:    add  %128, fifo, zero
         bez  %130, Venster
         sub  %130, %129, #5
         bez  %130, Licht
+        sub  %130, %129, #6
+        bez  %130, Bewaar
+        sub  %130, %129, #7
+        bnez %130, Fout
         nop
-        halt #1
+        rjmp Lus
+        add  %245, fifo, zero
+Fout:   halt #1
+
+Lijst:  lv   %128, 0(%245)
+        sr   %249, %128, #8
+        bez  %128, Uit
+        and  %249, %249, h1msk
+        rjmp Veelhoek
+        add  %245, %245, #8
+Uit:    rjmp Lus
+        add  %245, zero, zero
+
+; ---- veelhoeken uit de FIFO omzetten en bewaren
+Bewaar: add  %140, fifo, zero
+Bewaar1: add %128, fifo, zero
+        add  %129, zero, zero
+        sv   0(%140), %128
+        add  %140, %140, #8
+        sr   %141, %128, #8
+        and  %141, %141, h1msk          ; hoekpunten
+        sr   %142, %128, #25
+        and  %142, %142, #1             ; KLEUR
+        sr   %143, %128, #28
+        and  %143, %143, #1             ; LICHT
+Bewaar2: f2i %130, fifo, #16
+        f2i  %131, fifo, #16
+        f2i  %132, fifo, #16
+        add  %133, zero, zero
+        f2i  %134, fifo, #20
+        f2i  %135, fifo, #20
+        sv   0(%140), %130
+        sv   1(%140), %132
+        sv   2(%140), %134
+        add  %140, %140, #24
+        bez  %142, Bewaar3
+        nop
+        add  %132, fifo, zero
+        sv   0(%140), %132
+        rjmp Bewaar4
+        add  %140, %140, #8
+Bewaar3: bez %143, Bewaar4
+        nop
+        f2i  %130, fifo, #16
+        f2i  %131, fifo, #16
+        f2i  %132, fifo, #16
+        sv   0(%140), %130
+        sv   1(%140), %132
+        add  %140, %140, #16
+Bewaar4: sub %141, %141, #1
+        bnez %141, Bewaar2
+        nop
+        sub  %249, %249, #1
+        bnez %249, Bewaar1
+        nop
+        addv %130, zero, zero
+        rjmp Lus
+        sv   0(%140), %130
+
+; hoekpunt en kleur of normaal uit een lijst
+PuntL:  lv   %130, 0(%245)
+        lv   %132, 1(%245)
+        lv   s3[14], 2(%245)
+        rjmp PuntR
+        add  %245, %245, #24
+KleurL: lv   %130, 0(%245)
+        rjmp KleurR
+        add  %245, %245, #8
+LichtL: lv   %130, 0(%245)
+        lv   %132, 1(%245)
+        rjmp LichtR
+        add  %245, %245, #16
 
 Door:   sub  %249, %249, #1
         bnez %249, Door
@@ -111,13 +191,14 @@ Veelhoek:
         li   %173, #2                   ; de eerste twee hoekpunten geven nog geen driehoek
 
 Punt:   add  seg, %252, zero
+        bnez %245, PuntL
         add  s3[5], zero, #1
         f2i  %130, fifo, #16
         f2i  %131, fifo, #16
         f2i  %132, fifo, #16
         f2i  s3[14], fifo, #20
         f2i  s3[15], fifo, #20
-        mulsr24vs %134, %176, %130
+PuntR:  mulsr24vs %134, %176, %130
         mulsr24vs %136, %178, %131
         mulsr24vs %138, %180, %132
         mulsr24v  %140, %184, %130
@@ -142,16 +223,20 @@ NaBasis: subv s3[14], s3[14], %174
         and  %129, %129, #2
         bez  %129, Belicht
         nop
+        bnez %245, KleurL
+        nop
         add  %130, fifo, zero
-        getra %132, %130
+KleurR: getra %132, %130
         getgb %134, %130
         mulsr16vs s3[6], %132, %242
         rjmp NaKleur
         mulsr16vs s3[8], %134, %242
-Belicht: f2i %130, fifo, #16
+Belicht: bnez %245, LichtL
+        nop
+        f2i  %130, fifo, #16
         f2i  %131, fifo, #16
         f2i  %132, fifo, #16
-        mulsr16v %130, %130, %160
+LichtR: mulsr16v %130, %130, %160
         mulsr16 %132, %132, %162
         add  %130, %130, %131
         add  %130, %130, %132
@@ -303,7 +388,7 @@ Orde:   and  %136, %248, #64
         add  fifo, s0[2], zero
         add  fifo, s0[3], zero
         add  fifo, s0[4], zero
-        add  fifo, %245, zero
+        add  fifo, %244, #0x20
         sl   fifo, %148, %141
         sl   fifo, %149, %141
         sl   fifo, %152, %141

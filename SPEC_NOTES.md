@@ -1377,12 +1377,14 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
   `KOP 3` leest op de kaart dezelfde stroom terug als vemu geeft (controlesom 2e9ea236).
 - **KORT** (vlag 64, stand 4): alleen hoekpunten terug, elk een keer, bij de eerste zichtbare driehoek die het gebruikt. Kopwoord 0x80000000 | 8 bij kleur | nieuwe plaatsen, dan per hoekpunt X en Y samen, S/w, T/w, 1/w en een kleurwoord (8.3, 8.3, 8.2).
   De processor rekent de hellingen uit (`kort()` in `reken.c`). 7.804 woorden in plaats van 31.146; RTL gelijk aan vemu, 307.492 cycli `[M]`. De alfa gaat niet mee. `KOP 5` op de kaart: controlesom 060dca88, gelijk aan vemu.
+- **Vormen bewaren** (stand 6): opdracht 6 zet veelhoeken om naar vaste komma in het geheugen van de Vérité, opdracht 7 speelt zo'n lijst af (indeling boven in `koppel.s`). 71 woorden per beeld in plaats van 18.065, uitvoer woord voor woord gelijk `[M]`.
+  RTL gelijk aan vemu; 348.182 cycli per beeld (met de hoekpunten via de FIFO 307.492): het lezen uit het geheugen kost meer dan uit de FIFO. Op de kaart: controlesom gelijk (`KOP 7`) en 921.081 tot 921.270 klokslagen per beeld zonder tekenen, tegen 978.787 als de processor alles rekent.
 - **Op de kaart** `[M]` (`verite_1768_dos18.rbf`, stand 3): 19,7 beelden per seconde op 640x480 in alle drie de vormen. Zonder tekenen (optie `n`): 982.865 klokslagen per beeld (processor rekent), 1.798.278 (stand 1) en 1.042.986 tot 1.050.693 (stand 4).
   Optie `k` (alles wegknippen) is hiervoor niet bruikbaar: de Voodoo loopt de driehoeken dan nog af en bepaalt het tempo (49,2 beelden per seconde in stand 0 en 4).
 - **Kleinere niveaus**: met alleen de grootste versie van elke textuur haalde de Voodoo 11,0 beelden per seconde. De texturen staan nu met alle negen niveaus in zijn geheugen, 192 KB per stuk.
 - **Rechtstreekse verbinding** (stand 2, bestaat op geen echte kaart): PCI-configregister 0x44 van de Voodoo, bit 0 = aan; dan gaat de uitvoer van de Vérité zonder processor de lange rij van de Voodoo in. Een oneven registeradres is een bericht
   voor de processor, zichtbaar in bits 31:16. Zit in `pc/voodoo_host.sv` en het bordontwerp, getoetst in simulatie, nog niet op de kaart.
-- **In simulatie zonder de extra rij van 32768 woorden** `[M]`, zonder tekenwerk, processor 50 MHz, twee beelden: 950.933 klokslagen per beeld (processor rekent), 1.947.374 (stand 1), 1.167.962 (stand 4) en 909.003 (stand 2, met wegknippen, waarvan de processor 456.436 bezig is).
+- **In simulatie zonder de extra rij van 32768 woorden** `[M]`, zonder tekenwerk, processor 50 MHz, twee beelden: 950.933 klokslagen per beeld (processor rekent), 1.947.374 (stand 1), 1.167.962 (stand 4), 903.281 (stand 6) en 909.003 (stand 2, met wegknippen, waarvan de processor 456.436 bezig is).
 - `pc/tb_dos.sv`: `+dmemin` vult het geheugen van de Voodoo vooraf en `+slaap` laat de kaarten stilstaan tot het eerste gebruik; zo hoeft een meting niet door het opstarten van DOS.
-- Toetsen: `make koppel-test` (46) en vier erbij in `tests/voodoo_test.py`.
+- Toetsen: `make koppel-test` (49) en vier erbij in `tests/voodoo_test.py`.
 - GLQuake op de RISC-V-kernen van ronde 54 `[M]`: 5.547.526 klokslagen per beeld enkel, 2.778.985 dubbel (320x200, alleen de processor).
