@@ -45,10 +45,23 @@ Wat in 1997 wel had kunnen helpen, en hier nog niet is gebouwd:
 2. **Niet hoeven kijken.** De Vérité zet de uitkomst in zijn eigen geheugen, en de processor haalt hem in een keer op, als hij er toch aan toe is.
 3. **Een Voodoo 2** (1998). Die rekent de hellingen zelf uit en wil alleen hoekpunten hebben.
 
-## En als de kaarten rechtstreeks met elkaar konden praten?
+## Met de korte wachtrij van een echte kaart, en met een rechtstreekse verbinding
 
-In onze FPGA kan dat wel: de uitvoer van de Vérité gaat dan zonder tussenkomst van de processor de wachtrij van de Voodoo in (stand 2, een bit in een eigen PCI-register). Een echte kaart had dit niet; het laat alleen zien wat er
-zonder de bus te halen valt. Het is gebouwd en in simulatie getoetst, maar staat nog niet op de kaart.
+Op onze kaart staat voor de Vérité een extra wachtrij van 32.768 woorden, die een echte kaart niet had. In simulatie is dezelfde pc ook gedraaid zonder die rij, met de FIFO's van de echte chip. Daar is ook de rechtstreekse verbinding
+gemeten: de uitvoer van de Vérité gaat dan zonder tussenkomst van de processor de wachtrij van de Voodoo in (stand 2, een bit in een eigen PCI-register). Geen echte kaart had dat; het laat zien wat er zonder de bus te halen valt.
+
+| simulatie, zonder tekenwerk, klokslagen van de processor per beeld `[M]` | tot het beeld klaar is | waarvan de processor bezig is |
+|---|---|---|
+| de processor rekent zelf | 951.000 | 951.000 |
+| de Vérité rekent, de processor geeft door (1997) | 1.948.000 | 1.947.000 |
+| de Vérité rekent, rechtstreeks naar de Voodoo | 909.000 | 456.000 |
+
+Twee beelden per meting, processor op 50 MHz, Vérité op 98 MHz. De getallen zijn niet naast die van de kaart te leggen: het geheugen antwoordt hier anders. Naast elkaar wel:
+
+- Met de korte FIFO's is de versie van 1997 **twee keer zo traag** als zelf rekenen. De processor staat vooral te kijken of er weer plaats is (8.152 van de 10.764 keer was de invoer vol).
+- Rechtstreeks houdt de processor **ruim de helft van zijn tijd over**, bijvoorbeeld voor het spel zelf. Het beeld is nauwelijks eerder klaar; waar de rest van die tijd zit, is nog niet uitgezocht.
+
+De rechtstreekse verbinding zit in het bordontwerp, maar staat nog niet op de kaart.
 
 ## Tegen een GeForce 256
 

@@ -1379,6 +1379,7 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 - **Kleinere niveaus**: met alleen de grootste versie van elke textuur haalde de Voodoo 11,0 beelden per seconde. De texturen staan nu met alle negen niveaus in zijn geheugen, 192 KB per stuk.
 - **Rechtstreekse verbinding** (stand 2, bestaat op geen echte kaart): PCI-configregister 0x44 van de Voodoo, bit 0 = aan; dan gaat de uitvoer van de Vérité zonder processor de lange rij van de Voodoo in. Een oneven registeradres is een bericht
   voor de processor, zichtbaar in bits 31:16. Zit in `pc/voodoo_host.sv` en het bordontwerp, getoetst in simulatie, nog niet op de kaart.
+- **In simulatie zonder de extra rij van 32768 woorden** `[M]`, zonder tekenwerk, processor 50 MHz, twee beelden: 950.933 klokslagen per beeld (processor rekent), 1.947.536 (stand 1) en 909.003 (stand 2, waarvan de processor 456.436 bezig is).
 - `pc/tb_dos.sv`: `+dmemin` vult het geheugen van de Voodoo vooraf en `+slaap` laat de kaarten stilstaan tot het eerste gebruik; zo hoeft een meting niet door het opstarten van DOS.
 - Toetsen: `make koppel-test` (26) en vier erbij in `tests/voodoo_test.py`.
 - GLQuake op de RISC-V-kernen van ronde 54 `[M]`: 5.547.526 klokslagen per beeld enkel, 2.778.985 dubbel (320x200, alleen de processor).
