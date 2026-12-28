@@ -106,27 +106,18 @@ python3 fpga1768/proef_riscv.py VexiiRiscv.v /tmp/proef 7            # Quartus-p
 De kern maken: `sbt "runMain vexiiriscv.Generate ..."` met `--with-rvm --with-rvd --with-btb --with-gshare --with-ras`, caches van 64 sets en 4 wegen met AXI4, en voor de dubbele ook
 `--dual-issue --with-late-alu --with-dispatcher-buffer --with-aligner-buffer`.
 
+**GLQuake op deze kernen** (`[M]`, zelfde proef: 20 beelden, 320x200, alleen het werk van de processor): 5,55 miljoen klokslagen per beeld met de enkele kern (3,07 per instructie) en 2,78 miljoen met de dubbele (1,54). Het geheugen
+van de proef telt daarin mee. Op de gemeten klok van 151 MHz zou de dubbele kern dus ongeveer 54 beelden per seconde kunnen voeden `[A]`. Met geheugen dat twee keer zo traag antwoordt (60 in plaats van 30 klokslagen) wordt het 2,91 miljoen.
+
 ## Wat er nog moet
 
 1. De kern in het bordontwerp aan het geheugen en de Vérité hangen, en dan het echte aantal beelden per seconde meten.
 2. Wachten tot de Vérité klaar is voordat een lichtkaart wordt overschreven. De DOS-versie stuurt texturen al via de FIFO; dat kan hier ook.
 3. Toetsen, geluid en bewaarde spellen. Die zijn er nu niet.
 
-## Idee voor later: de Vérité rekent, de Voodoo tekent
+## De Vérité rekent, de Voodoo tekent
 
-Een idee van de eigenaar van dit project: gebruik de Vérité als coprocessor voor transform en lighting en laat de Voodoo 1 het tekenen doen. Dan krijg je een kaart die in 1997 niet bestond:
-een programmeerbare geometrie-eenheid voor een vaste pixelpijplijn, twee jaar voor de GeForce 256.
-
-Waarom het past:
-
-- De RISC-kern van de Vérité doet in onze eigen microcode 53 klokslagen over een hoekpunt met licht `[M]` (ronde 17). Een beeld van GLQuake heeft er ongeveer 4.000, dus dat is ruim 2 ms op 100 MHz `[A]`.
-- Precies dat werk is nu ruim 60% van wat de processor voor GLQuake doet `[M]`.
-- De Voodoo 1 doet zelf niets aan geometrie en wacht op kant-en-klare driehoeken.
-
-Wat er nog voor nodig is: afknippen en textuurcoördinaten in de microcode (`microcode/tnl.s` kan dat nog niet), de driehoeken omzetten naar de registers van de Voodoo, en een directe weg van de Vérité naar de
-FIFO van de Voodoo. Op een FPGA kan die weg gewoon een verbinding binnen de chip zijn.
-
-Wat je ervan mag verwachten: het ontlast de processor, maar de Voodoo tekent er geen beeldpunt sneller door. In Quake op 640x480 is het tekenen nu de rem. De winst zit dus in scènes met veel kleine driehoeken, of bij een langzame processor.
+Het idee om de Vérité het rekenwerk te laten doen voor een Voodoo 1 is gebouwd, op de DOS-pc: zie [KOPPELING.md](KOPPELING.md).
 
 ## Licentie
 

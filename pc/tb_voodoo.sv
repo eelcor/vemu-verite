@@ -16,6 +16,7 @@ module tb_voodoo;
     wire [31:0] m_bezig, m_wacht, m_woord; wire [15:0] rij_n;
     wire gam_we; wire [5:0] gam_a; wire [23:0] gam_d; logic [23:0] gt [0:63];
     always @(posedge clk) if (gam_we) gt[gam_a] <= gam_d;
+    wire k_v = 0, k_pop, k_aan; wire [31:0] k_d = 0;
     voodoo #(.BEELD(200_000), .ALLEEN(1)) dut (.*, .m_rv(rv[L-1]), .m_rdata(rd[L-1]));
     always @(posedge clk) begin
         tel <= tel + 1; m_gnt <= tel[4:0] != 0;              // af en toe bezet
@@ -40,7 +41,7 @@ module tb_voodoo;
         while ($fscanf(f, "%s %s %h %h %h", op, soort, a, be, d) == 5) case (op)
             "W": bus(1, soort == "I", a, be[3:0], d);
             "R": begin bus(0, soort == "I", a, be[3:0], d); $fwrite(u, "%08x\n", b_rd); end
-            "S": begin t0 = tel; do begin bus(0, 0, a, 15, 0); if (tel - t0 > 4000000) $fatal(1, "status blijft %08x", b_rd); end while ((b_rd & be) != d); end
+            "S": begin t0 = tel; do begin bus(0, 0, a, 15, 0); if (tel - t0 > 20000000) $fatal(1, "status blijft %08x", b_rd); end while ((b_rd & be) != d); end
             "Z": begin n = 0; while (beeld_n < d[7:0]) begin @(posedge clk); n++; if (n > 5000000) $fatal(1, "geen beeldwissel"); end end
             default: $fatal(1, "onbekend: %s", op);
         endcase

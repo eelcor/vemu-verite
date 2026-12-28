@@ -143,12 +143,14 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
     wire [15:0] v_stap;
     wire [10:0] v_breed, v_hoog;
     wire [7:0]  v_n;
+    wire        hv_pop, k_pop, k_aan;                        // koppeling: de Vérité geeft zijn uitvoer rechtstreeks aan de Voodoo (voodoo_host.sv)
+    assign v_pop = k_aan ? k_pop : hv_pop;
     wire        hv_ack, vd_mijn, vd_ack;                      // de Voodoo zegt welke opdrachten voor hem zijn
     wire [31:0] hv_rd, vd_rd;
     assign b_ack = hv_ack || vd_ack;
     assign b_rd = vd_ack ? vd_rd : hv_rd;
     vrt_host #(.BEELD(VTIK), .RIJ(15)) host (.clk(clk), .rst(c_rst), .b_req(b_req && !vd_mijn), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .b_ack(hv_ack), .b_rd(hv_rd),
-        .c_rst(v_rst), .c_run(v_run), .c_vers(v_vers), .fin_push(v_push), .fin_din(v_din), .fin_cnt(fin_cnt), .fout_pop(v_pop), .fout_q0(v_q0), .fout_cnt(fout_cnt), .sysstatus(v_ss),
+        .c_rst(v_rst), .c_run(v_run), .c_vers(v_vers), .fin_push(v_push), .fin_din(v_din), .fin_cnt(fin_cnt), .fout_pop(hv_pop), .fout_q0(v_q0), .fout_cnt(k_aan ? 4'd0 : fout_cnt), .sysstatus(v_ss),
         .halted(halted), .pe_idle(pe_idle), .fill_idle(fill_idle), .mem_rust(mem_rust), .d_issue(d_issue),
         .zet_v(zet_v), .zet_d(zet_d), .zet_ok(zet_ok), .stap(stap), .stap_open(stap_open), .d_pc(v_pc), .d_insn(v_insn),
         .x_req(x_req), .x_we(x_we), .x_a(x_a), .x_wd(x_wd), .x_ack(x_ack), .x_q(x_q), .stop(e_bezig || e_wil),
@@ -167,10 +169,11 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
 `ifdef VOODOO
     reg         vd_clk = 0;                                  // halve klok, 50 MHz zoals de echte
     always @(posedge clk) vd_clk <= !vd_clk;
-    voodoo #(.BASIS(32'h0180_0000), .BEELD(VTIK / 2)) vdx (.clk(clk), .v_clk(vd_clk), .rst(c_rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(vd_mijn), .b_ack(vd_ack), .b_rd(vd_rd),
+    voodoo #(.BASIS(32'h0180_0000), .BEELD(VTIK / 2)) vdx (.clk(clk), .v_clk(vd_clk), .rst(c_rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(vd_mijn), .b_ack(vd_ack), .b_rd(vd_rd), .k_v(fout_cnt != 0), .k_d(v_q0), .k_pop(k_pop), .k_aan(k_aan),
         .m_req(vd_req), .m_we(vd_we), .m_addr(vd_addr), .m_be(vd_be), .m_wdata(vd_wdata), .m_gnt(vd_gnt), .m_rv(vd_rv), .m_rdata(m_rdata),
         .zicht(vd_zicht), .stap_b(vd_stap), .breed(vd_breed), .hoog(vd_hoog), .beeld_n(), .aan(vd_aan), .stop(e_bezig || e_wil), .onrust(vd_onrust), .straal_n(vd_n), .m_bezig(vd_mb), .m_wacht(vd_mw), .m_woord(vd_mn), .rij_n(vd_rij), .gam_we(vd_gwe), .gam_a(vd_ga), .gam_d(vd_gd));
 `else
+    assign k_pop = 1'b0, k_aan = 1'b0;
     assign vd_mijn = 1'b0, vd_ack = 1'b0, vd_rd = 32'd0, vd_req = 1'b0, vd_we = 1'b0, vd_addr = 32'd0, vd_wdata = 64'd0, vd_be = 8'd0;
     assign vd_mb = 32'd0, vd_mw = 32'd0, vd_mn = 32'd0, vd_rij = 16'd0;
     assign vd_zicht = 32'd0, vd_stap = 16'd0, vd_breed = 11'd0, vd_hoog = 11'd0, vd_n = 8'd0, vd_aan = 1'b0, vd_onrust = 1'b0, vd_gwe = 1'b0, vd_ga = 6'd0, vd_gd = 24'd0;

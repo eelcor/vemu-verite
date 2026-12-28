@@ -52,8 +52,8 @@ def elf(pad):
     return st, entry
 
 
-def vergelijk(ram=None, rom=None, uc=None, start=None, fifo=(), traag=0, zaad=1, maxi=10000000, sim=None, uitleg=None, eerlijk=False, geheugen=0, icache=False, zonder="", tijd=600):
-    """Geeft (gelijk, tekst). ram = bytes vanaf adres 0. zonder = soorten logregels waarvan alleen de eindstand telt."""
+def vergelijk(ram=None, rom=None, uc=None, start=None, fifo=(), traag=0, zaad=1, maxi=10000000, sim=None, uitleg=None, eerlijk=False, geheugen=0, icache=False, zonder="", tijd=600, leeg=False):
+    """Geeft (gelijk, tekst). ram = bytes vanaf adres 0. zonder = soorten logregels waarvan alleen de eindstand telt. leeg = de host leest de uitvoer-FIFO meteen leeg."""
     sim = sim or bouw()
     d = tempfile.mkdtemp(prefix="rtlcmp")
     p = lambda n: os.path.join(d, n)
@@ -73,6 +73,8 @@ def vergelijk(ram=None, rom=None, uc=None, start=None, fifo=(), traag=0, zaad=1,
         open(p("stroom.hex"), "w").write("\n".join("%08x" % x for x in fifo) + "\n")
         if fifo:
             cmd += ["--fifo-file", p("stroom.hex")]
+        if leeg:
+            cmd += ["--uitvoer", p("uit.hex")]
         subprocess.run(cmd, stdout=subprocess.DEVNULL, check=True)
         hex64(p("mem.hex"), mem); hex64(p("rom.hex"), {0: romb or b"\xff" * 8})
         def lees(naam):
@@ -90,7 +92,7 @@ def vergelijk(ram=None, rom=None, uc=None, start=None, fifo=(), traag=0, zaad=1,
         droog = n > 0 and ref["P"][-1][11:13] in ("e7", "eb", "ef")
         grens = 50 * n + 100000 if eerlijk and n < maxi else n if n >= maxi or droog else n + 100    # een fout in de RTL mag niet eindeloos lopen
         out = subprocess.run(["vvp", "-N", sim, "+dir=" + d, "+traag=%d" % traag, "+zaad=%d" % zaad, "+stroom=%d" % len(fifo),
-                              "+eerlijk=%d" % eerlijk, "+geheugen=%d" % geheugen, "+icache=%d" % icache]
+                              "+eerlijk=%d" % eerlijk, "+geheugen=%d" % geheugen, "+icache=%d" % icache, "+leeg=%d" % leeg]
                              + (["+start=%x" % start] if start is not None else []) + ["+max=%d" % grens],
                              capture_output=True, text=True, timeout=tijd)
         rtl, eind2 = lees(p("rtl.log"))

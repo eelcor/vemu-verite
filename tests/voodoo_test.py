@@ -24,7 +24,7 @@ def host():
         pr = [subprocess.Popen(["vvp", p, "+half=" + h, "+zaad=%d" % z], stdout=subprocess.PIPE, text=True) for h, z in l]
         for (h, z), q in zip(l, pr):
             u = q.communicate()[0]; m = re.search(r"(\d+) antwoorden, (\d+) fout", u)
-            meld(m and m[2] == "0" and u.count("OK ") == 23, "PCI-kant en geheugenbrug, chip op %.0f MHz: %s" % (500 / float(h), m[0] if m else "liep niet af"))
+            meld(m and m[2] == "0" and u.count("OK ") == 27, "PCI-kant en geheugenbrug, chip op %.0f MHz: %s" % (500 / float(h), m[0] if m else "liep niet af"))
             if not m or m[2] != "0": print(u)
         if shutil.which("yasm"):                             # het x86-programma: past het in de ROM
             V.tabel(d + "/voodoo.inc"); r = subprocess.run(["yasm", "-f", "bin", "-I", d + "/", "-o", d + "/rom", os.path.join(R, "pc", "voodoo_demo.asm")])

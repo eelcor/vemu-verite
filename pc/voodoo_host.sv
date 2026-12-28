@@ -14,6 +14,9 @@
 //            Leest iemand het beeld, dan houdt hij stop hoog en wacht de straal met de terugslag, en daarmee met wisselen. Tijdens onrust mag niemand
 //            beginnen met lezen: de wissel is dan toegestaan en zicht klopt misschien nog niet (hooguit een microseconde). Wisselen zonder
 //            terugslag (swapbufferCMD met bit 0 laag) gaat meteen; dan kan een beeld scheuren, net als op een monitor.
+//   koppel   de uitvoer van een Vérité rechtstreeks in de lange rij, zonder processor (ronde 55). Dat bestond niet op de echte kaart. Bit 0 van configuratieregister
+//            0x44 zet het aan. De stroom is een kopwoord (adres | aantal << 24) met zoveel woorden voor opeenvolgende registers. Staat bit 0 van het adres aan, dan is
+//            het een bericht voor de processor: het laatste woord staat dan in bits 31:16 van 0x44. De bus gaat voor als beide iets hebben.
 // PCI-registers [B]: fabrikant 121A, apparaat 0001, één venster van 16 MB op 0x10, initEnable op 0x40 (bit 0 fbiInit schrijven, bit 2 DAC terug via fbiInit2).
 `default_nettype none
 module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, parameter [31:0] BASIS = 32'd0, parameter integer BEELD = 833_333, parameter integer LIJNEN = 525, parameter integer LANG = 15) (
@@ -25,6 +28,11 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     output wire         mijn,
     output reg          b_ack,
     output reg   [31:0] b_rd,
+    // uitvoer-FIFO van de Vérité; k_aan = de koppeling staat aan, de Vérité hoort zijn woorden dan niet aan de processor te geven
+    input  wire         k_v,
+    input  wire  [31:0] k_d,
+    output wire         k_pop,
+    output reg          k_aan,
     // geheugen van de kaart, antwoorden op volgorde
     output wire         m_req, m_we,
     output wire  [31:0] m_addr,
@@ -85,6 +93,7 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     wire        op_cfc = b_io && b_addr == 30'h33F && cf8[31] && cf8[23:8] == {8'd0, SLOT, 3'd0};
     wire        op_ven = !b_io && cmd[1] && b_addr[31:24] == bar;
     assign mijn = ALLEEN != 0 || op_cfc || op_ven;
+    reg  [15:0] post;                                        // laatste bericht van de Vérité
     reg         leest;                                       // wacht op een woord van de Voodoo
     reg         h_vol, onderweg;                             // de lange rij is vol; er is iets geschreven of gevraagd dat de chip nog niet heeft
     wire        op_st = op_ven && !b_we && b_addr[23:22] == 2'b00 && b_addr[9:2] == 8'h00;    // statusregister, van welke chip dan ook
@@ -101,6 +110,7 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
             6'h04: r = {bar, 24'd8};                         // mag vooruit gelezen worden
             6'h0F: r = {16'd0, 8'd1, irq};
             6'h10: r = init;
+            6'h11: r = {post, 15'd0, k_aan};
             default: r = 32'd0;
         endcase
     end
@@ -119,14 +129,29 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
                 6'h04: if (b_be[3]) bar <= b_wd[31:24];
                 6'h0F: if (b_be[0]) irq <= b_wd[7:0];
                 6'h10: begin if (b_be[0]) init[7:0] <= b_wd[7:0]; if (b_be[1]) init[15:8] <= b_wd[15:8]; if (b_be[2]) init[23:16] <= b_wd[23:16]; if (b_be[3]) init[31:24] <= b_wd[31:24]; end
+                6'h11: if (b_be[0]) k_aan <= b_wd[0];
                 default: ;
             endcase
         end
         if (neem) begin if (b_we) b_ack <= 1; else leest <= 1; end
         if (leest && rt3 != rt2) begin leest <= 0; b_ack <= 1; b_rd <= v_q; end
-        if (rst) begin b_ack <= 0; cf8 <= 0; bar <= 0; irq <= 0; cmd <= 0; init <= 0; leest <= 0; rt1 <= 0; rt2 <= 0; rt3 <= 0; end
+        if (rst) begin b_ack <= 0; cf8 <= 0; bar <= 0; irq <= 0; cmd <= 0; init <= 0; k_aan <= 0; leest <= 0; rt1 <= 0; rt2 <= 0; rt3 <= 0; end
     end
     always @(posedge v_clk) begin {v_remap, v_init, v_mem} <= init_v2; init_v2 <= init_v1; init_v1 <= {init[2], init[0], cmd[1]}; end
+
+    // ------------------------------------------------------------ koppeling: kopwoord uit elkaar halen, de rest als schrijfopdracht in de lange rij
+    reg  [7:0]  k_n;                                         // woorden die nog bij het kopwoord horen
+    reg  [23:0] k_a;
+    wire        k_w = k_aan && k_v && k_n != 0 && !k_a[0] && !neem && !h_vol && cmd[1];
+    assign k_pop = k_aan && k_v && (k_n == 0 || k_a[0] || k_w);
+    always @(posedge clk) begin
+        if (k_pop) begin
+            if (k_n == 0) {k_n, k_a} <= k_d;
+            else begin k_n <= k_n - 8'd1; k_a[23:2] <= k_a[23:2] + 22'd1; if (k_a[0]) post <= k_d[15:0]; end
+        end
+        if (rst || !k_aan) begin k_n <= 0; k_a <= 0; post <= 0; end
+    end
+    wire        erin = neem || k_w;
 
     // ------------------------------------------------------------ opdrachten naar de Voodoo
     wire        h_leeg;
@@ -147,13 +172,13 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     wire [LANG:0] lr_n = lr + haal;
     assign rij_n = {{(15 - LANG){1'b0}}, ln};
     always @(posedge clk) begin
-        lin_v <= neem; lin <= {b_we, b_be, b_addr[23:2], b_wd};
+        lin_v <= erin; lin <= neem ? {b_we, b_be, b_addr[23:2], b_wd} : {5'h1F, k_a[23:2], k_d};
         if (lin_v) lang[lw[LANG-1:0]] <= lin;
         lq <= lang[lr_n[LANG-1:0]];                          // lw_q loopt een cyclus achter: dan staat het woord er al
-        lw <= lw + lin_v; lw_q <= lw; lr <= lr_n; ln <= ln + neem - haal;
+        lw <= lw + lin_v; lw_q <= lw; lr <= lr_n; ln <= ln + erin - haal;
         lp <= haal; ld <= lq; hl <= hl + haal;               // lq is al het voorste woord, haal schuift door
         h_vol <= ln >= (1 << LANG) - 4;
-        onderweg <= neem || ln != 0 || h_open != 0;
+        onderweg <= erin || ln != 0 || h_open != 0;
         if (rst) begin lin_v <= 0; lw <= 0; lw_q <= 0; lr <= 0; ln <= 0; lp <= 0; hl <= 0; h_vol <= 0; onderweg <= 0; end
     end
     voodoo_rij #(.B(59), .A(4)) h_rij (.w_clk(clk), .w_rst(rst), .w(lp), .d(ld), .vol(), .weg(h_weg), .r_clk(v_clk), .r_rst(!v_rst_n), .r(h_pop), .q(h_q), .leeg(h_leeg));
@@ -165,7 +190,7 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     reg  [3:0]  rust_c;
     reg  [7:0]  wissels;
     wire        rustig = &rust_c;
-    wire        w_erbij = neem && b_we && b_addr[23:22] == 2'b00 && b_addr[9:2] == 8'h4A, w_eraf = w3 != w2 && wissels != 0;
+    wire        w_erbij = neem ? b_we && b_addr[23:22] == 2'b00 && b_addr[9:2] == 8'h4A : k_w && k_a[23:22] == 2'b00 && k_a[9:2] == 8'h4A, w_eraf = w3 != w2 && wissels != 0;
     assign stand = {1'b0, wissels > 7 ? 3'd7 : wissels[2:0], 16'hFFFF, 1'b0, kd2, {3{!rustig || onderweg}}, tr2, h_vol ? 6'd0 : 6'd63};
     always @(posedge v_clk) begin
         c_bezig <= v_bezig; c_terug <= v_terug; c_kader <= v_kader; if (v_wissel) c_wt <= !c_wt;
@@ -173,11 +198,11 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     end
     always @(posedge clk) begin
         {cb2, cb1} <= {cb1, c_bezig}; {w3, w2, w1} <= {w2, w1, c_wt}; {tr2, tr1} <= {tr1, c_terug}; {kd2, kd1} <= {kd1, c_kader};
-        rust_c <= neem || onderweg || cb2 ? 4'd0 : rustig ? rust_c : rust_c + 4'd1;
-        wissels <= rustig && !neem ? 8'd0 : wissels + w_erbij - w_eraf;
+        rust_c <= erin || onderweg || cb2 ? 4'd0 : rustig ? rust_c : rust_c + 4'd1;
+        wissels <= rustig && !erin ? 8'd0 : wissels + w_erbij - w_eraf;
         if (cb2 || onderweg) m_bezig <= m_bezig + 32'd1;
         if (leest || b_req && !b_ack && op_ven && !op_st && h_vol) m_wacht <= m_wacht + 32'd1;
-        if (neem && b_we) m_woord <= m_woord + 32'd1;
+        if (neem && b_we || k_w) m_woord <= m_woord + 32'd1;
         if (rst) begin cb1 <= 0; cb2 <= 0; w1 <= 0; w2 <= 0; w3 <= 0; tr1 <= 0; tr2 <= 0; kd1 <= 0; kd2 <= 0; rust_c <= 0; wissels <= 0; m_bezig <= 0; m_wacht <= 0; m_woord <= 0; end
     end
     reg         open;                                        // de Voodoo is met een leesactie bezig; elk antwoord van nu af is daarvan

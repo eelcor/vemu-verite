@@ -53,6 +53,10 @@ geluid-test:
 riscv-test:
 	python3 tests/riscv_test.py
 
+# De Vérité rekent, de Voodoo tekent: microcode/koppel.s in vemu naast een eigen berekening (vereist numpy)
+koppel-test: vemu
+	python3 tests/koppel_test.py
+
 glqv-test:
 	python3 tests/glqv_test.py
 

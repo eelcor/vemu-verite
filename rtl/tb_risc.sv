@@ -1,6 +1,7 @@
 // tb_risc.sv - testbank voor verite_chip: schrijft hetzelfde logboek als "vemu --commit".
 // +dir=map  +start=adres  +traag=procent kans op wachten (geheugen, FIFO, engine)  +zaad=n  +max=instructies
 // +geheugen=0: antwoord na één cyclus of later (+traag); 1: blok-RAM (3 cycli); 2: SDRAM. +icache=1: instructiecache aan, ook met ICacheOff
+// +leeg=1: de host haalt de uitvoer-FIFO meteen leeg (vemu --uitvoer)
 // +eerlijk=1: Flag meldt PixelBusy zoals op de chip; anders wacht het lezen van Flag tot de engines stil zijn
 `timescale 1ns/1ps
 module tb_risc;
@@ -9,7 +10,7 @@ module tb_risc;
     reg [1023:0] dir;
     reg [2047:0] naam;
     integer i;
-    integer traag, zaad, f, r, max, nstroom, eerlijk, soort, icache;
+    integer traag, zaad, f, r, max, nstroom, eerlijk, soort, icache, leeg;
     reg [31:0] start;
     reg [63:0] mem [0:524287];                               // +geheugen=0
     reg [63:0] rom [0:16383];
@@ -48,7 +49,7 @@ module tb_risc;
         .icache_toch(icache != 0), .stap(1'b0), .zet_v(1'b0), .zet_d(32'd0), .stap_open(), .zet_ok(), .x_req(x_req), .x_we(), .x_a(), .x_wd(), .x_ack(x_req), .x_q(32'd0),
         .mem_req(m_req), .mem_we(m_we), .mem_addr(m_addr), .mem_be(m_be), .mem_wdata(m_wdata), .mem_gnt(m_gnt), .mem_rv(m_rv), .mem_rdata(m_rdata),
         .rom_req(rom_req), .rom_addr(rom_addr), .rom_ack(rom_ack), .rom_data(rom_data), .vreemd(1'b0), .mem_rust(mem_rust),
-        .fin_push(fin_push && !rst), .fin_din(fin_din), .fin_cnt(fin_cnt), .fout_pop(2'd0), .fout_q0(), .fout_cnt(fout_cnt),   // de host leest niets, net als vemu
+        .fin_push(fin_push && !rst), .fin_din(fin_din), .fin_cnt(fin_cnt), .fout_pop({1'b0, leeg != 0 && fout_cnt != 0}), .fout_q0(), .fout_cnt(fout_cnt),   // zonder +leeg leest de host niets, net als vemu
         .sysstatus(4'b0), .clr_signal(1'b0), .halted(halted), .halt_cause(halt_cause), .illegal(illegal),
         .gw_even(gw_even), .gw_odd(gw_odd), .gw_row(gw_row), .gw_deven(gw_deven), .gw_dodd(gw_dodd), .drawctl(drawctl),
         .eng_valid(eng_valid), .eng_insn(eng_insn), .eng_beat(eng_beat), .eng_a0(eng_a0), .eng_a1(eng_a1), .eng_b0(eng_b0), .eng_b1(eng_b1),
@@ -157,6 +158,7 @@ module tb_risc;
         if (!$value$plusargs("eerlijk=%d", eerlijk)) eerlijk = 0;
         if (!$value$plusargs("geheugen=%d", soort)) soort = 0;
         if (!$value$plusargs("icache=%d", icache)) icache = 0;
+        if (!$value$plusargs("leeg=%d", leeg)) leeg = 0;
         if (soort == 0) for (i = 0; i < 524288; i = i + 1) mem[i] = 0;
         if (soort == 1) for (i = 0; i < 524288; i = i + 1) blokram.mem[i] = 0;
         if (soort == 2) for (i = 0; i < 524288; i = i + 1) chips.mem[i] = 0;

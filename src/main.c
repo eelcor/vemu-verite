@@ -77,6 +77,7 @@ static const char *stname(int s) {
 }
 int main(int argc, char **argv) {
     uint32_t mb = 4;                                                     /* --mem N: megabytes kaartgeheugen (de chip kan er 16 aan) */
+    FILE *uitvoer = NULL;
     for (int k = 1; k + 1 < argc; k++) if (!strcmp(argv[k], "--mem")) mb = (uint32_t)strtoul(argv[k + 1], 0, 0);
     if (mb < 1 || mb > 16) { fprintf(stderr, "--mem: 1 tot 16\n"); return 1; }
     vrt_t *v = vrt_new(mb << 20);
@@ -96,6 +97,7 @@ int main(int argc, char **argv) {
             FILE *fp = fopen(arg, "r"); if (!fp) { perror(arg); return 1; } unsigned w;
             while (fscanf(fp, "%x", &w) == 1) { stream = realloc(stream, (nstream + 1) * 4); stream[nstream++] = w; }
             fclose(fp); k++; }
+        else if (!strcmp(a, "--uitvoer")) { uitvoer = fopen(arg, "w"); if (!uitvoer) { perror(arg); return 1; } k++; }   /* host leest de uitvoer-FIFO leeg: hexwoorden */
         else if (!strcmp(a, "--memdump")) {                           /* bestand@adres,lengte: ruw geheugen wegschrijven */
             char *at = strchr(arg, '@'); *at = 0; memdump = arg; md_a = strtoul(at + 1, 0, 0);
             md_n = strtoul(strchr(at + 1, ',') + 1, 0, 0); k++; }
@@ -139,10 +141,15 @@ int main(int argc, char **argv) {
         /* zolang er nog woorden zijn in stukjes: microcode mag ook FIFOInRdy in Flag blijven bekijken */
         uint64_t n0 = v->instret, chunk = pstream < nstream && max > 256 ? 256 : max;
         s = vrt_run(v, chunk); max -= v->instret - n0;
+        if (uitvoer) {
+            while (vrt_io_read(v, 0x41, 1)) fprintf(uitvoer, "%08x\n", vrt_io_read(v, 0x00, 4));
+            if (max && s == VRT_STALL_FIFO_OUT) continue;
+        }
         if (max && pstream < nstream && (s == VRT_STALL_FIFO_IN || s == VRT_RUN)) continue;
         if (max && chunk < max && s == VRT_RUN) continue;
         break;
     }
+    if (uitvoer) fclose(uitvoer);
     if (v->commit) {
         fprintf(v->commit, "Z %04x %02x %02x %08x %04x %08x %08x %08x\n", v->seg & 0x7777, v->clip, v->scale, v->seed, v->seedidx, v->flag, v->drawctl, v->riscintr);
         fclose(v->commit); v->commit = NULL;

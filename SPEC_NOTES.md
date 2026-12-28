@@ -1365,3 +1365,20 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 - **Quake zelf**: `R_TranslatePlayerSkin` zet 512 KB op de stapel, evenveel als een DJGPP-programma standaard heeft; `_stklen` is nu 2 MB. Met 32 MB in de pc gaat CWSDPMI wisselen en loopt het fout; `tools/glqv.py` geeft QEMU 128 MB.
 - `pc/qemu/verite_pci.c` heeft nu 16 MB kaartgeheugen (was 8), evenveel als het venster.
 - Toetsen: `tests/glqv_test.py` (14, `make glqv-test`) vergelijkt de woorden naar de FIFO met een eigen berekening.
+
+## Ronde 55: de Vérité rekent, de Voodoo tekent
+
+28 december 2026. Idee van de eigenaar: de Vérité als coprocessor voor transform en lighting, de Voodoo 1 als pixelpijplijn, op de DOS-pc. Uitleg en getallen: `docs/KOPPELING.md`.
+
+- **Eigen microcode** (`microcode/koppel.s`): opdrachten 1 veelhoek, 2 doorgeven, 3 matrix, 4 beeldmaat, 5 licht; kopwoord nummer | aantal << 8 | vlaggen << 24. Uitvoer: kopwoord registeradres in bytes | aantal << 24, dan waarden voor
+  opeenvolgende registers van de Voodoo. 20 woorden per driehoek met textuur, 32 met kleur erbij. De Voodoo tekent met de W-buffer; 1/w staat als 4/w in 2.30.
+- **Zoals het in 1997 kon** (stand 1): de busmaster van de Vérité leest alleen naar zijn eigen FIFO `[S]`, en de Voodoo 1 is geen busmaster. De processor leest dus de uitvoer-FIFO (8 woorden) en schrijft door, om en om met de invoer (32 woorden).
+- **Getoetst** `[M]`: RTL gelijk aan vemu, 370.964 cycli voor 1.000 getekende driehoeken (371 per stuk), 18.065 woorden erin en 31.146 eruit. De processor zelf laten rekenen (`pc/koppel/reken.c`) geeft hetzelfde beeld op hoogstens 0,28% van de punten na.
+  `KOP 3` leest op de kaart dezelfde stroom terug als vemu geeft (controlesom 2e9ea236).
+- **Op de kaart** `[M]` (`verite_1768_dos18.rbf`, stand 3): 19,5 beelden per seconde op 640x480, met en zonder de Vérité. Zonder tekenwerk 49,2 (processor rekent) en 47,9 tot 48,5 (Vérité rekent): het teruglezen over PCI kost evenveel als het rekenen.
+- **Kleinere niveaus**: met alleen de grootste versie van elke textuur haalde de Voodoo 11,0 beelden per seconde. De texturen staan nu met alle negen niveaus in zijn geheugen, 192 KB per stuk.
+- **Rechtstreekse verbinding** (stand 2, bestaat op geen echte kaart): PCI-configregister 0x44 van de Voodoo, bit 0 = aan; dan gaat de uitvoer van de Vérité zonder processor de lange rij van de Voodoo in. Een oneven registeradres is een bericht
+  voor de processor, zichtbaar in bits 31:16. Zit in `pc/voodoo_host.sv` en het bordontwerp, getoetst in simulatie, nog niet op de kaart.
+- `pc/tb_dos.sv`: `+dmemin` vult het geheugen van de Voodoo vooraf en `+slaap` laat de kaarten stilstaan tot het eerste gebruik; zo hoeft een meting niet door het opstarten van DOS.
+- Toetsen: `make koppel-test` (26) en vier erbij in `tests/voodoo_test.py`.
+- GLQuake op de RISC-V-kernen van ronde 54 `[M]`: 5.547.526 klokslagen per beeld enkel, 2.778.985 dubbel (320x200, alleen de processor).

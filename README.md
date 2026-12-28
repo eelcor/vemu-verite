@@ -25,6 +25,7 @@ het beeld, het geluid reist mee, en een webpagina op een laptop of tablet laat h
 | ![FreeDOS](docs/schermen/freedos.jpg) | **FreeDOS** op de z86-processor, met een schijf die in het DDR4 van de kaart staat. |
 | ![landschap](docs/demo_landschap.png) | **Eigen microcode:** een vlucht over een landschap met textuur, mist, spiegelend water, slagschaduwen, dag en nacht, uitgerekend op de RISC-kern van de Vérité. |
 | ![Quake op RISC-V](docs/schermen/quake_riscv.png) | **Quake zonder pc** (alleen in simulatie): een kleine RISC-V rekent, de Vérité tekent. Zie [docs/RISCV.md](docs/RISCV.md). |
+| ![Vérité en Voodoo samen](docs/schermen/koppeling.jpg) | **Twee kaarten, een beeld**: de Vérité rekent (transform en lighting), de Voodoo tekent. Zie [docs/KOPPELING.md](docs/KOPPELING.md). |
 | ![GLQuake onder DOS](docs/schermen/glquake_dos.jpg) | **GLQuake op de Vérité onder DOS** (in QEMU met de emulator als kaart): onze eigen tekenlaag, met de originele OpenGL-microcode. Zie [pc/README.md](pc/README.md#glquake-voor-dos). |
 
 ![water](docs/demo_water.gif) ![transform en lighting](docs/demo_tnl.gif)
@@ -87,6 +88,7 @@ Drivers, BIOS'en, spellen en kant-en-klare FPGA-bestanden zitten er niet bij. Wa
 | [docs/LOGBOEK_VQUAKE.md](docs/LOGBOEK_VQUAKE.md) | hoe vQuake aan de praat kwam, inclusief een fout in de processor |
 | [docs/VERGELIJKING.md](docs/VERGELIJKING.md) | onze snelheid naast die van echte kaarten, met bronnen |
 | [docs/RISCV.md](docs/RISCV.md) | Quake op een RISC-V met de Vérité, zonder x86 en zonder DOS |
+| [docs/KOPPELING.md](docs/KOPPELING.md) | de Vérité als rekenaar voor de Voodoo, met metingen en een vergelijking met de GeForce 256 |
 | [docs/DERDEN.md](docs/DERDEN.md) | bronnen, licenties van anderen en wat niet is meegeleverd |
 
 In de documenten staat achter elke bewering waar die vandaan komt: `[S]` specificatie, `[M]` zelf gemeten, `[B]` uit een andere bron, `[A]` aanname.

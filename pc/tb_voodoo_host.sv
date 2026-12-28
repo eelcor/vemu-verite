@@ -17,13 +17,17 @@ module tb_voodoo_host;
     reg         wil = 0, leest = 0; wire onrust, stop; wire [7:0] straal_n;
     assign stop = leest || wil;
     reg  [L-1:0] rv = 0; reg [63:0] rd [0:L-1];
-    voodoo_host #(.BASIS(32'h0100_0000), .BEELD(2400), .LIJNEN(60), .LANG(10)) dut (.clk(clk), .rst(rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(mijn), .b_ack(b_ack), .b_rd(b_rd),
+    // --- de uitvoer van een Vérité: woorden uit kp_rij, met gaten ertussen
+    reg  [31:0] kp_rij [0:8191]; integer kp_r = 0, kp_w = 0; reg kp_g = 0; wire kp_pop, kp_aan; wire kp_v = kp_g && kp_r != kp_w;
+    voodoo_host #(.BASIS(32'h0100_0000), .BEELD(2400), .LIJNEN(60), .LANG(10)) dut (.clk(clk), .rst(rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(mijn), .b_ack(b_ack), .b_rd(b_rd), .k_v(kp_v), .k_d(kp_rij[kp_r]), .k_pop(kp_pop), .k_aan(kp_aan),
         .m_req(m_req), .m_we(m_we), .m_addr(m_addr), .m_be(m_be), .m_wdata(m_wdata), .m_gnt(m_gnt), .m_rv(rv[L-1]), .m_rdata(rd[L-1]), .zicht(zicht), .stap_b(stap_b), .breed(breed), .hoog(hoog), .beeld_n(beeld_n), .aan(aan), .stop(stop), .onrust(onrust), .straal_n(straal_n),
         .v_clk(v_clk), .v_rst_n(v_rst_n), .v_init(v_init), .v_remap(v_remap), .v_mem(v_mem), .v_req(v_req), .v_ready(v_ready), .v_addr(v_addr), .v_wd(v_wd), .v_be(v_be), .v_we(v_we), .v_rsp(v_rsp), .v_rd(v_rd),
         .q_valid(q_valid), .q_ready(q_ready), .q_we(q_we), .q_addr(q_addr), .q_wd(q_wd), .q_be(q_be), .q_beats(q_beats), .q_tag(q_tag), .a_valid(a_valid), .a_ready(a_ready), .a_rd(a_rd), .a_tag(a_tag), .a_last(a_last),
         .v_terug(v_terug), .v_lijn(v_lijn), .v_bezig(v_bezig), .m_bezig(m_bezig), .m_wacht(m_wacht), .m_woord(m_woord), .rij_n(rij_n), .v_wissel(v_wissel), .v_aan(v_aan), .v_kader(v_kader));
 
     integer fout = 0, zaad = 1, n, k, j, g, i, v;
+    always @(posedge clk) begin if (kp_pop) begin kp_r <= kp_r + 1; if (!kp_v || !kp_aan) fout = fout + 1; end kp_g <= ($random(zaad) & 3) != 0; end
+    task kp(input [31:0] w); begin kp_rij[kp_w] = w; kp_w = kp_w + 1; end endtask
     task meld(input ok, input [60*8-1:0] t); begin $display("%0s %0s", ok ? "OK   " : "FOUT ", t); if (!ok) fout = fout + 1; end endtask
     // --- geheugen, 64 bits, negen klokken
     reg [63:0] mem [0:4095];
@@ -59,6 +63,7 @@ module tb_voodoo_host;
         end
         if (leest) begin duur <= duur - 1; if (v_kader != k_begin) mis = mis + 1; if (duur == 0) leest <= 0; end
     end
+    reg [31:0] kp_wil [0:255]; initial for (n = 0; n < 256; n = n + 1) kp_wil[n] = 0;
     reg [31:0] q, k_n; integer tijd;
     task bus(input we, input io, input [31:0] a, input [3:0] be, input [31:0] d); begin
         @(posedge clk); #1 b_req = 1; b_we = we; b_io = io; b_addr = a[31:2]; b_be = be; b_wd = d; #1;
@@ -115,7 +120,19 @@ module tb_voodoo_host;
         bus(0, 0, 32'hE2000000, 15, 0); meld(q[30:28] == 1 && q[9:7] == 7, "twee wissels gedaan, een te gaan");
         @(posedge v_clk) #1 v_bezig = 0; #1000 bus(0, 0, 32'hE2000000, 15, 0); meld(q[30:28] == 0 && q[9:7] == 0, "alles stil: geen wissels meer, ook geen verdwaalde");
         bus(1, 0, 32'hE2000004, 15, volg); bus(0, 0, 32'hE2000000, 15, 0); meld(q[9:7] == 7, "meteen na schrijven bezig");
-        #2000 dicht_t = 0; v = beeld_n;
+        #2000 dicht_t = 0; v = fout;
+        // koppeling: pakketten van 1 tot 31 woorden naar registers 64 en verder, terwijl de bus registers 1 tot 59 schrijft; daarna een bericht en een wissel
+        for (n = 0; n < 150; n = n + 1) begin k = 1 + ($random(zaad) & 31) % 31; j = 80 + ($random(zaad) & 63); kp(k << 24 | j << 2); for (g = 0; g < k; g = g + 1) begin kp(n << 16 | g * 7 + j); kp_wil[j + g] = n << 16 | g * 7 + j; end end
+        #1000 meld(kp_r == 0, "koppeling uit: niets opgehaald");
+        cfg(68); bus(1, 1, 32'hCFC, 15, 1); gezien = 0;
+        for (n = 0; n < 400; n = n + 1) begin bus(1, 0, 32'hE2000004 + 4 * (n % 59), 15, n * 99); bus(0, 0, 32'hE2000004 + 4 * (n % 59), 15, 0); if (q !== n * 99) fout = fout + 1; end
+        while (kp_r != kp_w) @(posedge clk);
+        #3000 for (n = 80; n < 175; n = n + 1) if (regs[n] !== kp_wil[n]) fout = fout + 1;
+        meld(fout == v && gezien == 800 + kp_w - 150, "koppeling: elk woord op zijn plaats, de bus ertussendoor");
+        kp(1 << 24 | 1); kp(32'h1234BEEF); #500 cfg(68); bus(0, 1, 32'hCFC, 15, 0); meld(q == 32'hBEEF0001 && gezien == 800 + kp_w - 152, "bericht van de Verite aan de processor");
+        dicht = 1; #200 kp(1 << 24 | 32'h128); kp(1); #1000 bus(0, 0, 32'hE2000000, 15, 0); meld(q[30:28] == 1 && q[9:7] == 7, "een wissel via de koppeling telt mee");
+        dicht = 0; #2000 @(posedge v_clk) #1 v_wissel = 1; @(posedge v_clk) #1 v_wissel = 0; #1000; cfg(68); bus(1, 1, 32'hCFC, 15, 0);
+        v = beeld_n;
         // beeldstand: 640 breed (10 tegels van 64), 480 hoog, beelden van 600 KB
         bus(1, 0, 32'hE2000214, 15, 32'h000000A0); bus(1, 0, 32'hE2000218, 15, 150 << 11); bus(1, 0, 32'hE200020C, 15, (480 << 16) | 639);
         @(posedge v_clk) #1 v_aan = 1; #2000 meld(aan && breed == 640 && hoog == 480 && stap_b == 1280 && zicht == 32'h01000000, "beeldstand 640x480");

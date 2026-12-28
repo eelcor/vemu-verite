@@ -11,6 +11,9 @@ module voodoo #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, parameter [3
     input  wire  [31:0] b_wd,
     output wire         mijn, b_ack,
     output wire  [31:0] b_rd,
+    input  wire         k_v,                                 // koppeling met de Vérité, zie voodoo_host.sv
+    input  wire  [31:0] k_d,
+    output wire         k_pop, k_aan,
     output wire         m_req, m_we,
     output wire  [31:0] m_addr,
     output wire  [7:0]  m_be,
@@ -46,7 +49,7 @@ module voodoo #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, parameter [3
     sst1_mem_rsp_t  a;
     assign h = '{addr: v_addr, wdata: v_wd, be: v_be, write: v_we};
     assign a = '{rdata: a_rd, tag: a_tag, last: a_last, error: 1'b0};
-    voodoo_host #(.SLOT(SLOT), .ALLEEN(ALLEEN), .BASIS(BASIS), .BEELD(BEELD), .LANG(LANG)) host (.clk(clk), .rst(rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(mijn), .b_ack(b_ack), .b_rd(b_rd),
+    voodoo_host #(.SLOT(SLOT), .ALLEEN(ALLEEN), .BASIS(BASIS), .BEELD(BEELD), .LANG(LANG)) host (.k_v(k_v), .k_d(k_d), .k_pop(k_pop), .k_aan(k_aan), .clk(clk), .rst(rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(mijn), .b_ack(b_ack), .b_rd(b_rd),
         .m_req(m_req), .m_we(m_we), .m_addr(m_addr), .m_be(m_be), .m_wdata(m_wdata), .m_gnt(m_gnt), .m_rv(m_rv), .m_rdata(m_rdata), .zicht(zicht), .stap_b(stap_b), .breed(breed), .hoog(hoog), .beeld_n(beeld_n), .aan(aan), .stop(stop), .onrust(onrust), .straal_n(straal_n),
         .v_clk(v_clk), .v_rst_n(v_rst_n), .v_init(v_init), .v_remap(v_remap), .v_mem(v_mem), .v_req(v_req), .v_ready(v_ready), .v_addr(v_addr), .v_wd(v_wd), .v_be(v_be), .v_we(v_we), .v_rsp(v_rsp), .v_rd(hr.rdata),
         .q_valid(q_valid), .q_ready(q_ready), .q_we(q.write), .q_addr(q.addr[31:0]), .q_wd(q.wdata), .q_be(q.wstrb), .q_beats(q.beats), .q_tag(q.tag),

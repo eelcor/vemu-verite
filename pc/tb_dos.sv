@@ -4,6 +4,7 @@
 // +uit=bestand: de schijf na afloop  +rom=bestand: ROM op C8000
 // VRT = 1: met de Vérité als PCI-kaart en 8 MB kaartgeheugen. +vbeeld=bestand: zijn beeld na afloop en elke 500.000 cycli; +vuur=bestand: FIFO-woorden erbij
 // GELUID = 1: met de geluidskaart van pc/geluid.sv. +geluid=bestand: wat er te horen is, 44100 paren van 16 bits per seconde
+// +slaap maakt het opstarten sneller als er kaarten bij zitten (zie wek).
 // VDX = 1: met een Voodoo ernaast (zSST) en 8 MB voor hem. +dmem=bestand: dat geheugen na afloop
 // Regels met "TOETS" zijn van de testbank, de rest komt van de BIOS of het testprogramma.
 `timescale 1ns/1ps
@@ -12,7 +13,8 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
     localparam [30:0] VAN = 31'(MB * 1048576);
     reg          clk = 0, g_clk = 0, rst_n = 0, g_rst = 1;
     always #10 clk = !clk;                                   // 50 MHz
-    generate if (SNEL) always @* g_clk = clk; else always #5.1 g_clk = !g_clk; endgenerate     // geheugen: bewust geen veelvoud, of (SNEL) dezelfde klok
+    reg wek = 0, wakker = 0; initial wakker = !$test$plusargs("slaap");     // +slaap: tot een programma een kaart aanspreekt, loopt alles op de klok van de pc en staat de Voodoo stil (veel sneller opstarten)
+    generate if (SNEL) always @* g_clk = clk; else always begin if (wakker) #5.1 g_clk = !g_clk; else begin @(clk) g_clk = clk; if (wek && !clk) wakker = 1; end end endgenerate     // geheugen: bewust geen veelvoud, of (SNEL) dezelfde klok
     wire         halted, tekst_v, g_req, g_we, g_gnt;
     wire [31:0]  eip;
     wire [7:0]   post, tekst, g_be;
@@ -54,9 +56,11 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
     wire [31:0]  d_rd, v_rd;
     assign b_ack = d_ack || v_ack;
     assign b_rd = d_ack ? d_rd : v_rd;
+    wire         k_v, k_pop, k_aan;                          // koppeling: uitvoer van de Vérité rechtstreeks naar de Voodoo
+    wire [31:0]  k_d;
     generate if (VDX != 0) begin : vdx
         localparam integer LD = 20;
-        reg          d_clk = 0; always #9.3 d_clk = !d_clk;  // 54 MHz, los van de rest
+        reg          d_clk = 0; always begin wait (wakker || g_rst); #9.3 d_clk = !d_clk; end  // 54 MHz, los van de rest
         reg  [63:0]  mem [0:1048575], q [0:LD-1];
         reg  [LD-1:0] rv = 0;
         wire         m_req, m_we, aan;
@@ -65,10 +69,11 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
         wire [63:0]  m_wd;
         wire [15:0]  stap;
         wire [10:0]  breed, hoog;
-        voodoo #(.BEELD(200_000)) kaart (.clk(g_clk), .v_clk(d_clk), .rst(g_rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(d_mijn), .b_ack(d_ack), .b_rd(d_rd),
+        voodoo #(.BEELD(200_000)) kaart (.clk(g_clk), .v_clk(d_clk), .rst(g_rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(d_mijn), .b_ack(d_ack), .b_rd(d_rd), .k_v(k_v), .k_d(k_d), .k_pop(k_pop), .k_aan(k_aan),
             .m_req(m_req), .m_we(m_we), .m_addr(m_addr), .m_be(m_be), .m_wdata(m_wd), .m_gnt(1'b1), .m_rv(rv[LD-1]), .m_rdata(q[LD-1]), .zicht(zicht), .stap_b(stap), .breed(breed), .hoog(hoog), .beeld_n(beeld_n), .aan(aan), .stop(1'b0), .onrust(), .straal_n());
         integer i, j; reg [1023:0] dn;
         initial for (j = 0; j < 1048576; j = j + 1) mem[j] = 64'hF81F_F81F_F81F_F81F;
+        initial #1 if ($value$plusargs("dmemin=%s", dn)) $readmemh(dn, mem);              // zijn geheugen vooraf vullen, bijvoorbeeld met texturen
         always @(posedge g_clk) begin
             rv <= {rv[LD-2:0], m_req && !m_we}; q[0] <= mem[m_addr[22:3]];
             for (i = 1; i < LD; i = i + 1) q[i] <= q[i-1];
@@ -77,7 +82,9 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
         always @(posedge schrijf_nu) if (stopt && $value$plusargs("dmem=%s", dn)) begin
             $writememh(dn, mem); $display("TOETS Voodoo zicht %0h stap %0d breed %0d hoog %0d wissels %0d aan %0d", zicht, stap, breed, hoog, beeld_n, aan);
         end
-    end else begin : leeg assign d_mijn = 0; assign d_ack = 0; assign d_rd = 0; end endgenerate
+    end else begin : leeg assign d_mijn = 0; assign d_ack = 0; assign d_rd = 0; assign k_pop = 0; assign k_aan = 0; end endgenerate
+
+    always @(posedge g_clk) if (b_req && b_we && !b_io && b_addr[31:28] >= 4'hC) wek <= 1;    // het eerste woord naar het venster van een kaart
 
     // ------------------------------------------------------------ Vérité
     wire         eigen;
@@ -101,8 +108,9 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
         wire [31:0] zet_d, d_pc, d_insn, x_wd, x_q;
         wire [9:3]  x_a;
         assign v_pc = d_pc;
+        assign k_v = fout_cnt != 0; assign k_d = fq;
         vrt_host #(.BEELD(BEELD), .RIJ(RIJ)) host (.clk(g_clk), .rst(g_rst), .b_req(b_req && !d_mijn), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .b_ack(v_ack), .b_rd(v_rd),
-            .c_rst(c_rst), .c_run(c_run), .c_vers(c_vers), .fin_push(fin_push), .fin_din(fin_din), .fin_cnt(fin_cnt), .fout_pop(fout_pop), .fout_q0(fq), .fout_cnt(fout_cnt), .sysstatus(ss),
+            .c_rst(c_rst), .c_run(c_run), .c_vers(c_vers), .fin_push(fin_push), .fin_din(fin_din), .fin_cnt(fin_cnt), .fout_pop(fout_pop), .fout_q0(fq), .fout_cnt(k_aan ? 4'd0 : fout_cnt), .sysstatus(ss),
             .halted(ch), .pe_idle(pi), .fill_idle(fi), .mem_rust(rust), .d_issue(di),
             .zet_v(zet_v), .zet_d(zet_d), .zet_ok(zet_ok), .stap(stap), .stap_open(stap_open), .d_pc(d_pc), .d_insn(d_insn),
             .x_req(x_req), .x_we(x_we), .x_a(x_a), .x_wd(x_wd), .x_ack(x_ack), .x_q(x_q), .stop(1'b0), .stap_b(v_stap), .breed(v_breed), .hoog(v_hoog), .fmt(v_fmt), .beeld_n(v_n), .eigen(eigen),
@@ -111,7 +119,7 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
             .stap(stap), .zet_v(zet_v), .zet_d(zet_d), .stap_open(stap_open), .zet_ok(zet_ok), .x_req(x_req), .x_we(x_we), .x_a(x_a), .x_wd(x_wd), .x_ack(x_ack), .x_q(x_q),
             .mem_req(c_req), .mem_we(c_we), .mem_addr(c_addr), .mem_be(c_be), .mem_wdata(c_wd), .mem_gnt(!h_req), .mem_rv(m_rv && !van[2]), .mem_rdata(m_rd),
             .rom_req(rom_req), .rom_addr(), .rom_ack(rom_ack), .rom_data(~64'd0), .vreemd(h_req && h_we), .mem_rust(rust),
-            .fin_push(fin_push), .fin_din(fin_din), .fin_cnt(fin_cnt), .fout_pop({1'b0, fout_pop}), .fout_q0(fq), .fout_cnt(fout_cnt), .sysstatus(ss), .clr_signal(1'b0),
+            .fin_push(fin_push), .fin_din(fin_din), .fin_cnt(fin_cnt), .fout_pop({1'b0, k_aan ? k_pop : fout_pop}), .fout_q0(fq), .fout_cnt(fout_cnt), .sysstatus(ss), .clr_signal(1'b0),
             .halted(ch), .illegal(), .halt_cause(), .gw_even(), .gw_odd(), .gw_row(), .gw_deven(), .gw_dodd(), .drawctl(), .eng_valid(), .eng_insn(), .eng_beat(),
             .eng_a0(), .eng_a1(), .eng_b0(), .eng_b1(), .fill_idle(fi), .pe_idle(pi), .d_issue(di), .d_pc(d_pc), .d_insn(d_insn));
         vrt_blokram #(.W(W), .LAT(3)) ram (.clk(g_clk), .rst(g_rst), .m_req(h_req || c_req), .m_we(h_req ? h_we : c_we), .m_addr(h_req ? h_addr : c_addr), .m_be(h_req ? h_be : c_be),
@@ -129,7 +137,7 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
             $fclose(vr);
         end endtask
         always @(posedge schrijf_nu) schrijf;
-    end else begin : geen assign v_ack = b_req && !d_mijn; assign v_rd = ~32'd0; assign eigen = 0; end endgenerate
+    end else begin : geen assign k_v = 0; assign k_d = 0; assign v_ack = b_req && !d_mijn; assign v_rd = ~32'd0; assign eigen = 0; end endgenerate
 
     // ------------------------------------------------------------ geheugen: 20 klokken wachttijd zoals het DDR4 van de kaart, en af en toe geen plaats
     reg  [7:0]   mem [0:(MB + 1 + SCHIJF_MB) * 1048576 - 1];
