@@ -11,8 +11,16 @@
 
 #define MEM ((uint8_t *)VRT_MEM)
 static uint32_t *fifo = (uint32_t *)VRT_FIFO; uint32_t gv_max; gv_tel_t gv_tel;
-static int B, H, achter; static uint32_t beeld[2], zbuf, vrij, begin;
+static int B, H, achter; static uint32_t beeld[GV_BEELDEN], zbuf, vrij, begin;
 #define UIT(w) (*fifo++ = (w))
+#ifdef GV_FIFO
+static uint32_t weg;                                                                    /* al verstuurd, dit beeld */
+static void spoel(void) { int n = fifo - VRT_FIFO; if (n) { gv_spoel(VRT_FIFO, n); weg += n; fifo = VRT_FIFO; } }
+#define RUIMTE() do { if (fifo - VRT_FIFO > GV_VOL) spoel(); } while (0)
+#else
+#define weg 0
+#define RUIMTE() do { } while (0)
+#endif
 static inline uint32_t fb(float x) { union { float f; uint32_t u; } v = { x }; return v.u; }
 static void spr(int reg, uint32_t w) { UIT(0x1000 | reg); UIT(w); }
 
@@ -29,17 +37,30 @@ static uint32_t stap_code(int n) {                                              
     return ~0u;
 }
 void gv_begin(int b, int h) {
-    B = b; H = h; uint32_t v = (b * h * 2 + 4095) & ~4095u; beeld[0] = 0x100000; beeld[1] = beeld[0] + v; zbuf = beeld[1] + v; begin = vrij = zbuf + v;
+    B = b; H = h; uint32_t v = (b * h * 2 + 4095) & ~4095u; for (int i = 0; i < GV_BEELDEN; i++) beeld[i] = 0x100000 + i * v; zbuf = 0x100000 + GV_BEELDEN * v; begin = vrij = zbuf + v;
     vx = vy = 0; vb = b; vh = h; achter = 0;
 }
 void gv_beeld_klaar(void) {
-    uint32_t n = fifo - (uint32_t *)VRT_FIFO; if (n > gv_max) gv_max = n; gv_tel.woorden += n; gv_tel.beelden++; gv_tel.geheugen = vrij;
+    uint32_t n = fifo - (uint32_t *)VRT_FIFO + weg; if (n > gv_max) gv_max = n; gv_tel.woorden += n; gv_tel.beelden++; gv_tel.geheugen = vrij;
 }
-void gv_beeld_begin(void) { fifo = (uint32_t *)VRT_FIFO; src_nu = dst_nu = kleur_nu = ~0u; actief_tex = -1;
+void gv_beeld_begin(void) {
+#ifdef GV_FIFO
+    spoel(); weg = 0;
+#endif
+    fifo = (uint32_t *)VRT_FIFO; src_nu = dst_nu = kleur_nu = ~0u; actief_tex = -1;
     uint32_t s = stap_code(B * 2); spr(4, beeld[achter]); spr(16, zbuf); spr(6, 4); spr(3, s << 8 | s << 16); spr(14, B); spr(15, H); spr(29, 0xAA); }     /* elk beeld staat op zichzelf */
 int gv_woorden(void) { return fifo - (uint32_t *)VRT_FIFO; }
 uint32_t gv_adres(void) { return beeld[achter]; }
+#ifdef GV_FIFO
+/* De chip wisselt zelf: wachten tot alles getekend is en dat melden (8), wachten tot het vorige beeld echt te zien was (6), en het nieuwe adres zetten (4).
+ * Met drie beelden is het volgende dan altijd vrij. Opdracht 4 schrijft bij 320 breed ook op het adres dat toevallig in %160 staat [M]; daar dus 5, de
+ * stereostand, met twee keer hetzelfde beeld. */
+void gv_wissel(void) {
+    uint32_t a = beeld[achter]; UIT(8); UIT(6); if (B == 320) { UIT(5); UIT(0); UIT(a); UIT(a); } else { UIT(4); UIT(a); } spoel(); achter = (achter + 1) % GV_BEELDEN;
+}
+#else
 void gv_wissel(void) { achter ^= 1; }
+#endif
 
 static void toestand(int laag) {
     tex_t *t = &tex[gebonden];
@@ -139,6 +160,7 @@ static void veelhoek(const punt_t **v, int n) {
     if (of) { n = knip(v, n, of); if (n < 3) return; }
     float opp = 0; for (int i = 1; i + 1 < n; i++) opp += (v[i]->sx - v[0]->sx) * (v[i + 1]->sy - v[0]->sy) - (v[i + 1]->sx - v[0]->sx) * (v[i]->sy - v[0]->sy);
     if (opp == 0 || (aan_cull && (opp < 0) == (cullkant == GL_BACK ? 0 : 1))) { gv_tel.achterkant++; return; }        /* y loopt omlaag: tegen de klok in = negatief */
+    RUIMTE();
     int laag = 0, kleur = gemengd && (!aan_tex || env != 1); float ds = 0, dt = 0; tex_t *t = &tex[gebonden]; if (opp < 0) opp = -opp;
     if (aan_tex) {
         float ms = v[0]->s, mt = v[0]->t; for (int i = 1; i < n; i++) { if (v[i]->s < ms) ms = v[i]->s; if (v[i]->t < mt) mt = v[i]->t; }
@@ -182,6 +204,7 @@ static int factor(GLenum f, int doel) {                                         
 void glBlendFunc(GLenum s, GLenum d) { bs = factor(s, 0); bd = factor(d, 1); }
 void glTexEnvf(GLenum a, GLenum b, float m) { env = m == GL_REPLACE ? 1 : m == GL_DECAL ? 2 : 3; }
 void glClear(unsigned w) {
+    RUIMTE();
     if (w & GL_DEPTH_BUFFER_BIT) { UIT(13); UIT(zbuf); UIT(B * 2); UIT(B * 2); UIT(H); UIT(~0u); }
     if (w & GL_COLOR_BUFFER_BIT) { UIT(13); UIT(beeld[achter]); UIT(B * 2); UIT(B * 2); UIT(H); UIT(0); }
 }
@@ -202,6 +225,16 @@ void glShadeModel(GLenum m) {}
 void glBindTexture(GLenum d, GLuint n) { if (n >= MAX_TEX) { printf("te veel texturen: %u\n", n); n = 0; } gebonden = n; }
 void glTexParameterf(GLenum d, GLenum w, float x) { tex_t *t = &tex[gebonden]; if (w == GL_TEXTURE_MAG_FILTER) t->lineair = x == GL_LINEAR; if (w == GL_TEXTURE_MIN_FILTER) t->mip = x >= GL_NEAREST_MIPMAP_NEAREST; }
 static void vul(tex_t *t, laag_t *l, int x, int y, int b, int h, GLenum vorm, const uint8_t *d) {
+#ifdef GV_FIFO                                                                          /* opdracht 10: adres, regelafstand, breedte in bytes, hoogte, en dan de woorden; zo blijft alles op volgorde */
+    int n = b * t->bpp / 4; if (b * t->bpp & 3 || x * t->bpp & 3) { printf("textuurdeel %d+%d past niet op woorden\n", x, b); return; }
+    RUIMTE(); UIT(10); UIT(l->adres + y * l->blok + x * t->bpp); UIT(l->blok); UIT(n * 4); UIT(h);
+#define P16(d) (t->fmt == 4 ? (d)[0] >> 3 << 11 | (d)[1] >> 2 << 5 | (d)[2] >> 3 : t->fmt == 6 ? (d)[3] >> 7 << 15 | (d)[0] >> 3 << 10 | (d)[1] >> 3 << 5 | (d)[2] >> 3 : (d)[3] >> 4 << 12 | (d)[0] >> 4 << 8 | (d)[1] >> 4 << 4 | (d)[2] >> 4)
+    for (int j = 0; j < h; j++) {
+        if (t->bpp == 1) for (int i = 0; i < n; i++, d += 4) UIT((uint32_t)d[0] << 24 | d[1] << 16 | d[2] << 8 | d[3]);
+        else for (int i = 0; i < n; i++, d += 8) UIT((uint32_t)(P16(d)) << 16 | (P16(d + 4)));
+        RUIMTE();
+    }
+#else
     for (int j = 0; j < h; j++) {
         uint8_t *r = MEM + l->adres + (y + j) * l->blok + x * t->bpp;
         if (t->bpp == 1) { memcpy(r, d, b); d += b; }
@@ -210,6 +243,7 @@ static void vul(tex_t *t, laag_t *l, int x, int y, int b, int h, GLenum vorm, co
             *(uint16_t *)r = v >> 8 | v << 8;
         }
     }
+#endif
     gv_tel.texbytes += b * h * t->bpp;
 }
 void glTexImage2D(GLenum doel, int laag, int intern, int b, int h, int rand, GLenum vorm, GLenum type, const void *d) {

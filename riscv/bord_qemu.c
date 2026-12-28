@@ -13,6 +13,7 @@ int bord_bestand(const char *naam, const void **p) {
 }
 /* rdinstreth van QEMU 11.2 geeft de onderste helft terug, dus het overlopen wordt hier bijgehouden: vaker vragen dan eens per 4 miljard instructies */
 uint64_t bord_tel(void) { static uint32_t hoog, vorig; uint32_t l; __asm__ volatile("rdinstret %0" : "=r"(l)); if (l < vorig) hoog++; vorig = l; return (uint64_t)hoog << 32 | l; }
+uint64_t bord_klok(void) { return bord_tel(); }
 void bord_bewaar(const char *naam, const void *d, int n) {
     uint32_t o[3] = { (uint32_t)naam, 5, strlen(naam) }; int f = semihost(1, o); if (f < 0) return;
     uint32_t w[3] = { f, (uint32_t)d, n }; semihost(5, w); uint32_t c[1] = { f }; semihost(2, c);

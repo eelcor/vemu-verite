@@ -29,3 +29,4 @@ tests/geluid_*.pcm
 # Quake voor RISC-V: bron van id Software (GPL) en eigen spelbestanden, alleen lokaal
 riscv/bron/
 riscv/uit/
+pc/quake/uit/

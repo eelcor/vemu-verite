@@ -25,3 +25,4 @@ void VID_Update(vrect_t *r) {
 void D_BeginDirectRect(int x, int y, byte *b, int w, int h) {}
 void D_EndDirectRect(int x, int y, int w, int h) {}
 void vid_verslag(void) { printf("%d beelden\n", vid_beeld); }
+unsigned vid_som(void) { unsigned s = 0; int i; for (i = 0; i < vid.width * vid.height; i++) s = s * 31 + vid.buffer[i]; return s; }

@@ -1346,7 +1346,22 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 - **Gemeten** `[M]`, `timedemo demo1`: 1,29, 1,34 en 1,37 miljoen instructies per beeld op 320x200, 512x384 en 640x480, tegen 3,1, 7,6 en 11,0 als de processor zelf tekent. Per beeld 21.400 woorden, 1.147 driehoeken, 1,03 miljoen beeldpunten.
   Van de instructies zit 32% in `glVertex3f` en 21% in `veelhoek`; dubbele precisie is samen nog geen 2%.
 - **RTL** `[M]`: een beeld van 320x200 (7.361 woorden, 469 keer `tri`, 245.888 beeldpunten zonder het wissen) is byte voor byte gelijk aan vemu en kost 912.051 cycli met geheugen dat meteen antwoordt, 959.633 met blok-RAM (`riscv/beeld_rtl.py`).
-  Dat is 3,7 cycli per beeldpunt; voor een gemiddeld beeld van 640x480 komt dat op ongeveer 26 beelden per seconde bij 100 MHz `[A]`. De Vérité is daar dus de rem, niet de processor.
+  Hetzelfde beeld op 640x480 (8.308 woorden, 1.341.521 beeldpunten) kost 4.698.639 cycli en is ook gelijk. Dat is 3,7 en 3,5 cycli per beeldpunt; een gemiddeld beeld van 640x480 komt zo op ongeveer 28 per seconde bij 100 MHz `[A]`. De Vérité is daar dus de rem, niet de processor.
 - **QEMU 11.2**: `rdinstreth` geeft de onderste helft van de teller terug; `bord_tel()` houdt het overlopen daarom zelf bij `[M]`.
 - **vemu**: `--mem N` geeft 1 tot 16 MB kaartgeheugen (was altijd 4).
-- **Nog niet**: een kern voor de FPGA, invoer, geluid, en wachten op de Vérité voordat een lichtkaart wordt overschreven.
+- **Nog niet**: invoer, geluid, en wachten op de Vérité voordat een lichtkaart wordt overschreven.
+
+## Ronde 54: een RISC-V-kern, en GLQuake voor DOS
+- **Kern**: VexiiRiscv (MIT), rv32imfd, 16 + 16 KB cache, AXI4. Quake op de Verilog in Verilator (`riscv/sim_kern.cpp`), 20 beelden vanaf beeld 11 van `demo1`, elk 1/60 s speltijd: controlegetal f6a69c26, gelijk aan QEMU `[M]`.
+  Enkel 3,453 klokslagen per instructie, 169 MHz, 6.284 ALM's; dubbel 1,586, 151 MHz, 9.579 ALM's `[M]` (10AXF40AA, eis 7 ns, een zaad, alleen de kern). Geheugen: eerste woord na 30 klokslagen, daarna elke klokslag 8 bytes.
+- **GLQuake voor DOS** (`pc/quake/`): draait in QEMU met vemu als kaart en V2000GL.UC, in 320x200, 512x384, 640x480 en 800x600 `[M]`, ook met de Sound Blaster van QEMU. `timedemo demo1` loopt in 320x200 en 640x480 tot het eind (969 beelden).
+  Per beeld op 640x480: 21.814 woorden, 998 driehoeken, 0,94 miljoen beeldpunten, 9 kB textuur, 703 keer FIFOInFree lezen; 12,4 MB in de kaart. Nog niet op het bord gedraaid; de snelheid in QEMU zegt daar niets over.
+- **Geluid**: zonder de omgevingsvariabele BLASTER wacht Quake bij het starten op een toets, met een zwart beeld. `GLV.BAT` zet hem zelf.
+- **Opdrachten van V2000GL.UC** `[M]`, uit de disassembly en in gebruik: 4 = FrameBaseA zetten, 5 = stereostand met twee adressen, 6 = wachten tot FrameDisplayed, 8 = wachten tot alles getekend is en een woord in de uitvoer-FIFO zetten,
+  9 = geheugen vullen (adres, bytes, woorden), 10 = rechthoek vullen (adres, regelafstand, bytes per regel, regels, woorden). 9 en 10 gaan via de Fill Engine en bereiken de registers op FFE00000 dus niet.
+- **Opdracht 4 bij 320 breed**: staat CRTCHorz op 40 tekens en is het beeld hoogstens 480 lijnen, dan zet de microcode bit 17 op het adres in %160, dat dan niet gezet is `[M]`. De tekenlaag gebruikt daar opdracht 5, met twee keer hetzelfde adres.
+- **Volgorde**: texturen gaan via opdracht 10 door de FIFO. Zo blijven ze op volgorde met de driehoeken, en hoeft de processor niet te wachten tot de rij van 32768 woorden leeg is (wat het geheugenvenster op het bord wel doet).
+- **Beeldwissel**: drie beelden; de chip doet 8, 6 en 4 zelf, de processor telt de meldingen en loopt hoogstens een beeld vooruit.
+- **Quake zelf**: `R_TranslatePlayerSkin` zet 512 KB op de stapel, evenveel als een DJGPP-programma standaard heeft; `_stklen` is nu 2 MB. Met 32 MB in de pc gaat CWSDPMI wisselen en loopt het fout; `tools/glqv.py` geeft QEMU 128 MB.
+- `pc/qemu/verite_pci.c` heeft nu 16 MB kaartgeheugen (was 8), evenveel als het venster.
+- Toetsen: `tests/glqv_test.py` (14, `make glqv-test`) vergelijkt de woorden naar de FIFO met een eigen berekening.

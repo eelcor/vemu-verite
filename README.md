@@ -25,6 +25,7 @@ het beeld, het geluid reist mee, en een webpagina op een laptop of tablet laat h
 | ![FreeDOS](docs/schermen/freedos.jpg) | **FreeDOS** op de z86-processor, met een schijf die in het DDR4 van de kaart staat. |
 | ![landschap](docs/demo_landschap.png) | **Eigen microcode:** een vlucht over een landschap met textuur, mist, spiegelend water, slagschaduwen, dag en nacht, uitgerekend op de RISC-kern van de Vérité. |
 | ![Quake op RISC-V](docs/schermen/quake_riscv.png) | **Quake zonder pc** (alleen in simulatie): een kleine RISC-V rekent, de Vérité tekent. Zie [docs/RISCV.md](docs/RISCV.md). |
+| ![GLQuake onder DOS](docs/schermen/glquake_dos.jpg) | **GLQuake op de Vérité onder DOS** (in QEMU met de emulator als kaart): onze eigen tekenlaag, met de originele OpenGL-microcode. Zie [pc/README.md](pc/README.md#glquake-voor-dos). |
 
 ![water](docs/demo_water.gif) ![transform en lighting](docs/demo_tnl.gif)
 
@@ -101,6 +102,6 @@ In de documenten staat achter elke bewering waar die vandaan komt: `[S]` specifi
 
 Dit project is gemaakt samen met Claude, een AI-assistent van Anthropic: die schreef het grootste deel van de code en de teksten, in opdracht van en getoetst op de hardware van de eigenaar.
 
-De eigen code en teksten vallen onder [Apache 2.0](LICENSE); `pc/qemu/verite_pci.c` en in `riscv/` de bestanden `sys_rv.c`, `vid_rv.c`, `vid_gl_rv.c` en `profiel.c` zijn GPL-2.0-or-later. Copyright 2026 eelcor.
+De eigen code en teksten vallen onder [Apache 2.0](LICENSE); `pc/qemu/verite_pci.c` en in `riscv/` de bestanden `sys_rv.c`, `vid_rv.c`, `vid_gl_rv.c` en `profiel.c`, en `pc/quake/vid_vrt.c`, zijn GPL-2.0-or-later. Copyright 2026 eelcor.
 
 Dit is een hobbyproject zonder band met Rendition, 3dfx, id Software, Creative, Microsoft of Intel. Quake en de afgebeelde spelbeelden zijn van id Software; merknamen zijn van hun eigenaren.

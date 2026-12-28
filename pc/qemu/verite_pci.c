@@ -15,7 +15,7 @@
 #include "qom/object.h"
 #include "verite.h"
 
-#define GEHEUGEN (8 * MiB)
+#define GEHEUGEN (16 * MiB)
 #define STUK 200000
 #define TYPE_VERITE "verite"
 OBJECT_DECLARE_SIMPLE_TYPE(VeriteState, VERITE)

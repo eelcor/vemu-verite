@@ -136,7 +136,7 @@ def bij_prompt(regels):
 
 
 class Pc:
-    def __init__(self, schijf, bios=None, vga=None, verite=None, mb=16):
+    def __init__(self, schijf, bios=None, vga=None, verite=None, mb=16, geluid=None):
         """verite: map voor het logboek; start dan een PCI-pc met onze Vérité en ROM (pc/qemu/bouw.sh)."""
         self.d = tempfile.TemporaryDirectory(dir="/tmp"); s = os.path.join(self.d.name, "s"); self.log = os.path.join(self.d.name, "log")
         o = ["qemu-system-i386", "-M", "isapc", "-cpu", "pentium,-apic", "-m", str(mb), "-drive", "file=%s,format=raw,if=ide" % schijf, "-nic", "none", "-vga", "std", "-display", "none",
@@ -145,8 +145,9 @@ class Pc:
         if vga: o += ["-device", "loader,file=%s,addr=0xC0000,force-raw=on" % vga]     # QEMU geeft hem anders alleen aan SeaBIOS
         if verite:
             rom = os.path.join(verite, "vrtbios.rom"); vrtbios.maak(rom)
-            o[0] = os.path.join(R, "pc", "dos", "qemu", "bouw", "qemu-system-i386"); o[2] = "pc"; o[o.index("-m") + 1] = "32"
+            o[0] = os.path.join(R, "pc", "dos", "qemu", "bouw", "qemu-system-i386"); o[2] = "pc"; o[o.index("-m") + 1] = str(max(32, mb))
             o += ["-device", "verite,id=verite,logboek=%s,fifo=%s" % tuple(os.path.join(verite, n) for n in ("registers.txt", "fifo.txt")), "-option-rom", rom]
+        if geluid: o += ["-audiodev", "wav,id=g,path=" + geluid, "-device", "sb16,audiodev=g"]     # Sound Blaster 16 op 220, IRQ 5, DMA 1 en 5
         self.q = subprocess.Popen(o, stderr=subprocess.PIPE)
         while not os.path.exists(s):
             if self.q.poll() is not None: raise SystemExit("QEMU: " + self.q.stderr.read().decode())

@@ -53,6 +53,9 @@ geluid-test:
 riscv-test:
 	python3 tests/riscv_test.py
 
+glqv-test:
+	python3 tests/glqv_test.py
+
 vga-test:
 	python3 tests/vga_test.py
 

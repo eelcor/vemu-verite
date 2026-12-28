@@ -185,3 +185,24 @@ make vrtbios-test
 python3 tools/vquake.py /tmp/vquake 8 3      # acht beelden van de vQuake-demo, om de 3 seconden
 ```
 Opties van het apparaat: `logboek=` (registers), `fifo=` (FIFO en geheugenvenster, om los na te spelen) en `regels=` (hoeveel regels). vQuake en V2DOSFIX zijn van derden en staan alleen lokaal in `pc/dos/`.
+
+## GLQuake voor DOS
+
+`pc/quake/` bouwt GLQuake voor DOS met de tekenlaag uit `riscv/gl_verite.c`. vQuake was de versie van id en Rendition zelf; dit is de gewone GLQuake, met de originele OpenGL-microcode (`V2000GL.UC`).
+
+| Bestand | Wat |
+|---|---|
+| `vrt_dos.c` | kaart zoeken, vensters openen, microcode laden, beeldstand via de ROM, FIFO vullen |
+| `vid_vrt.c` | de aansluiting op de bron van Quake (GPL-2.0-or-later) |
+| `bouw.py` | vertaalt alles met [DJGPP](https://github.com/andrewwutw/build-djgpp); toetsenbord en Sound Blaster komen uit Quake zelf |
+
+De chip en de processor werken tegelijk: texturen en beeldwissels gaan ook door de FIFO, en de chip meldt zich na elk beeld. De processor loopt hoogstens een beeld vooruit.
+
+```sh
+make glqv-test                                                       # toetsen, zonder Quake, DOS of driver
+DJGPP=~/djgpp python3 pc/quake/bouw.py uit                           # uit/GLQVS.EXE
+python3 tools/glqv.py schijf quake.img glqv.img uit/GLQVS.EXE V2000GL.UC
+python3 tools/glqv.py speel glqv.img proef --opties="-width 320 +timedemo demo1"
+```
+
+In DOS: `GLV`, met opties zoals `-width 320` (ook 400, 512, 640 en 800), `-gamma 1` (standaard 0,7: donkere kleuren lichter) en `-nosound`. `-stop +timedemo demo1` zet de meting achter `GLV.TXT`.

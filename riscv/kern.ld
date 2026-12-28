@@ -1,6 +1,6 @@
 /* Geheugen: 80000000 programma en werkgeheugen, 86000000 pak0.pak (door de host neergezet) */
 ENTRY(_start)
-MEMORY { ram (rwx) : ORIGIN = 0x80000000, LENGTH = 96M }
+MEMORY { ram (rwx) : ORIGIN = 0x80000000, LENGTH = 96M - 512 }
 SECTIONS {
   .text : { *(.text.start) *(.text .text.*) } > ram
   .rodata : { *(.rodata .rodata.* .srodata .srodata.*) } > ram

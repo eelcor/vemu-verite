@@ -27,10 +27,16 @@ Met de Vérité erbij doet de processor op 640x480 dus acht keer minder, en maak
 **Hoeveel beelden per seconde is dat?** Dat hangt af van het aantal klokslagen per instructie, en dat weten we pas met een echte kern en zijn caches. Als rekenvoorbeeld:
 op 100 MHz is 1,37 miljoen instructies goed voor 73 beelden per seconde bij één klokslag per instructie, en voor 36 bij twee. Een eenvoudige kern zit daar meestal tussenin of eronder `[A]`.
 
-**De Vérité is de rem, niet de processor.** Een beeld van 320x200 is ook door de RTL van de chip getekend, precies gelijk aan `vemu`. Dat kostte 912.000 klokslagen bij ideaal geheugen en
-960.000 met blok-RAM `[M]`: ongeveer 3,7 per getekend beeldpunt. Omgerekend naar een gemiddeld beeld van 640x480 is dat bijna 4 miljoen klokslagen, dus rond 26 beelden per seconde op 100 MHz `[A]`.
-Met het tragere DDR4 van de kaart wordt het minder. Voor 26 beelden per seconde hoeft de processor maar 36 miljoen instructies per seconde te doen; een kleine kern op een matige klok is dan genoeg.
-Op 320x200 ligt het andersom: daar kan de Vérité meer dan 100 beelden aan. Ter vergelijking: vQuake haalt op de kaart nu 15,2 (640x480) en 24,8 (320x200) met de x86 op 57 MHz.
+**Op 640x480 is de Vérité de rem, niet de processor.** Twee beelden zijn ook door de RTL van de chip getekend, precies gelijk aan `vemu`, met geheugen dat meteen antwoordt `[M]`:
+
+| Beeld | Getekende beeldpunten | Klokslagen | Per beeldpunt | Tijd op 100 MHz |
+|---|---|---|---|---|
+| 320x200 | 245.888 | 912.051 | 3,7 | 9,1 ms |
+| 640x480 | 1.341.521 | 4.698.639 | 3,5 | 47 ms |
+
+Dit is een druk beeld. Een gemiddeld beeld van 640x480 heeft 1,03 miljoen beeldpunten, dus dan is het rond 28 beelden per seconde `[A]`, en met het tragere DDR4 van de kaart minder.
+Daar hoeft de processor maar 38 miljoen instructies per seconde voor te doen. Op 320x200 ligt het andersom: daar kan de Vérité meer dan 100 beelden aan.
+Ter vergelijking: vQuake haalt op de kaart nu 15,2 (640x480) en 24,8 (320x200) met de x86 op 57 MHz.
 
 **Waar de processor aan werkt** (GLQuake, 640x480, opstarten meegeteld): ruim 60% zit in de tekenlaag, dus in het omrekenen en doorsturen van hoekpunten.
 Dubbele precisie is samen nog geen 2% van de instructies. Een kern met alleen enkele precisie, waarbij dubbele in software gaat, is dus het uitzoeken waard.
@@ -48,6 +54,7 @@ Per beeld gaan er gemiddeld 21.400 woorden naar de Vérité (hoogstens 57.600), 
 | `gl_verite.c` | **de tekenlaag:** het stukje OpenGL dat GLQuake gebruikt, omgezet in opdrachten voor de GL-microcode |
 | `sys_rv.c`, `vid_rv.c`, `vid_gl_rv.c` | de aansluiting op de bron van Quake |
 | `bouw.py`, `draai.sh`, `meet.sh`, `profiel.py` | bouwen, draaien, meten en tellen waar de tijd blijft |
+| `bord_kern.c`, `sim_kern.cpp`, `sim_kern.sh` | hetzelfde programma op een echte kern in Verilator |
 | `speel.py`, `beeld_rtl.py` | een bewaard beeld laten tekenen door `vemu` of door de RTL |
 
 De tekenlaag rekent hoekpunten om, knipt af aan de rand van het beeld, gooit achterkanten weg en stuurt elke veelhoek als waaier naar de FIFO. De rest doet de Vérité:
@@ -74,12 +81,52 @@ python3 riscv/speel.py riscv/uit/gl/gl00200 beeld.png --uc V2000GL.UC
 De klok van het spel loopt op uitgevoerde instructies: standaard is 100 miljoen instructies een seconde, met `-mips N` iets anders. Het aantal beelden per seconde dat Quake meldt, geldt dus
 voor een processor die precies één instructie per klokslag haalt.
 
+## Een echte kern: VexiiRiscv
+
+Voor de FPGA is [VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv) gekozen (MIT-licentie): hij wordt onderhouden, rekent met enkele én dubbele kommagetallen en heeft caches. Vergeleken zijn een versie met één
+instructie per klokslag en een met twee, allebei met 16 KB cache voor instructies en 16 KB voor gegevens. Quake (320x200, de processor tekent zelf) draait in Verilator op beide en geeft hetzelfde controlegetal als in QEMU `[M]`.
+
+| | Enkel | Dubbel |
+|---|---|---|
+| Klokslagen per instructie in Quake, geheugen antwoordt na 30 klokslagen `[M]` | 3,45 | 1,59 |
+| Hoogste klok op de Arria 10, alleen de kern (proefsynthese) `[M]` | 169 MHz | 151 MHz |
+| ALM's | 6.284 (1,5%) | 9.579 (2,2%) |
+| Geheugenblokken, DSP's | 69, 8 | 77, 8 |
+| Miljoen instructies per seconde op die klok, berekend `[A]` | 49 | 95 |
+
+De dubbele kern is dus twee keer zo snel voor anderhalf keer de ruimte. In een vol ontwerp haalt een klok meestal minder dan in zo'n proef, en het DDR4 van de kaart kan trager zijn dan 30 klokslagen. Gemeten zijn 20 beelden van `demo1`.
+
+```sh
+python3 riscv/bouw.py kern riscv/uit/kern                            # het programma voor een echte kern
+riscv/sim_kern.sh VexiiRiscv.v /tmp/sim                              # testbank (Verilator 5)
+/tmp/sim/sim riscv/uit/kern/quake.elf pak0.pak 30 "quake -vast -beelden 20 +timedemo demo1"
+python3 fpga1768/proef_riscv.py VexiiRiscv.v /tmp/proef 7            # Quartus-project voor klok en ruimte
+```
+
+De kern maken: `sbt "runMain vexiiriscv.Generate ..."` met `--with-rvm --with-rvd --with-btb --with-gshare --with-ras`, caches van 64 sets en 4 wegen met AXI4, en voor de dubbele ook
+`--dual-issue --with-late-alu --with-dispatcher-buffer --with-aligner-buffer`.
+
 ## Wat er nog moet
 
-1. Een RISC-V-kern met kommagetallen kiezen, en met een proefsynthese kijken hoe groot en hoe snel hij op de Arria 10 is.
-2. Die kern in simulatie aan het geheugen en de Vérité hangen, en dan het echte aantal beelden per seconde meten.
-3. Wachten tot de Vérité klaar is voordat een lichtkaart wordt overschreven. In de simulatie staat elk beeld op zichzelf en speelt dat niet.
-4. Toetsen, geluid en bewaarde spellen. Die zijn er nu niet.
+1. De kern in het bordontwerp aan het geheugen en de Vérité hangen, en dan het echte aantal beelden per seconde meten.
+2. Wachten tot de Vérité klaar is voordat een lichtkaart wordt overschreven. De DOS-versie stuurt texturen al via de FIFO; dat kan hier ook.
+3. Toetsen, geluid en bewaarde spellen. Die zijn er nu niet.
+
+## Idee voor later: de Vérité rekent, de Voodoo tekent
+
+Een idee van de eigenaar van dit project: gebruik de Vérité als coprocessor voor transform en lighting en laat de Voodoo 1 het tekenen doen. Dan krijg je een kaart die in 1997 niet bestond:
+een programmeerbare geometrie-eenheid voor een vaste pixelpijplijn, twee jaar voor de GeForce 256.
+
+Waarom het past:
+
+- De RISC-kern van de Vérité doet in onze eigen microcode 53 klokslagen over een hoekpunt met licht `[M]` (ronde 17). Een beeld van GLQuake heeft er ongeveer 4.000, dus dat is ruim 2 ms op 100 MHz `[A]`.
+- Precies dat werk is nu ruim 60% van wat de processor voor GLQuake doet `[M]`.
+- De Voodoo 1 doet zelf niets aan geometrie en wacht op kant-en-klare driehoeken.
+
+Wat er nog voor nodig is: afknippen en textuurcoördinaten in de microcode (`microcode/tnl.s` kan dat nog niet), de driehoeken omzetten naar de registers van de Voodoo, en een directe weg van de Vérité naar de
+FIFO van de Voodoo. Op een FPGA kan die weg gewoon een verbinding binnen de chip zijn.
+
+Wat je ervan mag verwachten: het ontlast de processor, maar de Voodoo tekent er geen beeldpunt sneller door. In Quake op 640x480 is het tekenen nu de rem. De winst zit dus in scènes met veel kleine driehoeken, of bij een langzame processor.
 
 ## Licentie
 

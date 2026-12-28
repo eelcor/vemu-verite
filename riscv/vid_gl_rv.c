@@ -37,3 +37,4 @@ void vid_verslag(void) {
     printf("per beeld: %.0f woorden (hoogstens %u), %.0f hoekpunten, %.0f driehoeken, %.0f achterkanten, %.0f keer binden, %.0f kB textuur, %.2f miljoen pixels; %.2f MB in de kaart\n", gv_tel.woorden / n, gv_max, gv_tel.punten / n,
         gv_tel.driehoeken / n, gv_tel.achterkant / n, gv_tel.binden / n, gv_tel.texbytes / n / 1024, gv_tel.pixels / n / 1e6, gv_tel.geheugen / 1048576.0);
 }
+unsigned vid_som(void) { unsigned s = 0, *w = (unsigned *)VRT_FIFO; int i, n = gv_woorden(); for (i = 0; i < n; i++) s = s * 31 + w[i]; return s; }
