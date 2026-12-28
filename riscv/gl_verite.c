@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <math.h>
 #include "bord.h"
 #include "gl_verite.h"
@@ -25,7 +26,7 @@ static inline uint32_t fb(float x) { union { float f; uint32_t u; } v = { x }; r
 static void spr(int reg, uint32_t w) { UIT(0x1000 | reg); UIT(w); }
 
 /* ---- toestand ---- */
-typedef struct { uint32_t adres; uint16_t b, h, stap, blok; } laag_t;                  /* stap = code voor SrcStride */
+typedef struct { uint32_t adres; uint16_t b, h, stap, blok; uint32_t *data, gebruik; } laag_t;   /* stap = code voor SrcStride; data = eigen kopie, alleen met GV_FIFO */
 typedef struct { laag_t l[10]; uint8_t fmt, bpp, lagen, lineair, mip; uint32_t ruimte; } tex_t;
 static tex_t tex[MAX_TEX]; static int gebonden, env = 1, actief_tex = -1, actief_laag;
 static int aan_tex = 1, aan_blend, aan_diepte, aan_alfa, aan_cull, zfunc = 3, zmasker = 1, cullkant = GL_BACK, bs = 2, bd = 3;
@@ -36,8 +37,37 @@ static uint32_t stap_code(int n) {                                              
     for (int i = 0; i < 8; i++) for (int k = 0; k < 8; k++) if (A[i] + C[k] == n) return i | k << 4;
     return ~0u;
 }
+#ifdef GV_FIFO
+/* Alle texturen staan in het geheugen van de pc; op de kaart staan alleen de lagen die gebruikt zijn. Alles gaat op volgorde door de FIFO, dus een plek mag
+ * opnieuw gevuld worden terwijl er nog driehoeken van ervoor onderweg zijn. */
+int gv_mb = 16; static laag_t **opkaart; static int n_op, m_op; static uint32_t klok;
+static void eraf(int i) { opkaart[i]->adres = 0; memmove(opkaart + i, opkaart + i + 1, (--n_op - i) * sizeof *opkaart); }
+static void weg_laag(laag_t *l) { for (int i = 0; l->adres && i < n_op; i++) if (opkaart[i] == l) { eraf(i); break; } free(l->data); l->data = 0; }
+static void plaats(laag_t *l) {                                                          /* eerste gat dat groot genoeg is; opkaart staat op volgorde van adres */
+    uint32_t n = ((uint32_t)l->blok * l->h + 15) & ~15u, eind = (uint32_t)gv_mb << 20;
+    if (begin + n > eind) { printf("textuur %d x %d past niet op een kaart van %d MB\n", l->b, l->h, gv_mb); exit(1); }
+    if (n_op == m_op) { m_op += 256; if (!(opkaart = realloc(opkaart, m_op * sizeof *opkaart))) exit(1); }
+    for (;;) {
+        uint32_t a = begin; int i, oud = 0;
+        for (i = 0; i < n_op; i++) { if (opkaart[i]->adres - a >= n) break; a = opkaart[i]->adres + (((uint32_t)opkaart[i]->blok * opkaart[i]->h + 15) & ~15u); }
+        if (i < n_op || eind - a >= n) { memmove(opkaart + i + 1, opkaart + i, (n_op - i) * sizeof *opkaart); opkaart[i] = l; n_op++; l->adres = a; if (a + n > vrij) vrij = a + n; return; }
+        for (i = 1; i < n_op; i++) if (opkaart[i]->gebruik < opkaart[oud]->gebruik) oud = i;
+        eraf(oud); gv_tel.weggezet++;
+    }
+}
+/* opdracht 10: adres, regelafstand, breedte in bytes, hoogte, en dan de woorden. x en b in woorden */
+static void stuur(laag_t *l, int x, int y, int b, int h) {
+    RUIMTE(); UIT(10); UIT(l->adres + y * l->blok + x * 4); UIT(l->blok); UIT(b * 4); UIT(h);
+    for (int j = 0; j < h; j++) { const uint32_t *r = l->data + (y + j) * (l->blok / 4) + x; for (int i = 0; i < b; i++) UIT(r[i]); RUIMTE(); }
+    gv_tel.texbytes += b * h * 4;
+}
+#define BASIS (gv_mb <= 4 ? 0x40000u : 0x100000u)                                        /* de microcode gebruikt tot 0x12F7C [M] */
+int gv_over(void) { return (gv_mb << 20) - (int)begin; }                                 /* bytes voor texturen */
+#else
+#define BASIS 0x100000u
+#endif
 void gv_begin(int b, int h) {
-    B = b; H = h; uint32_t v = (b * h * 2 + 4095) & ~4095u; for (int i = 0; i < GV_BEELDEN; i++) beeld[i] = 0x100000 + i * v; zbuf = 0x100000 + GV_BEELDEN * v; begin = vrij = zbuf + v;
+    B = b; H = h; uint32_t v = (b * h * 2 + 4095) & ~4095u; for (int i = 0; i < GV_BEELDEN; i++) beeld[i] = BASIS + i * v; zbuf = BASIS + GV_BEELDEN * v; begin = vrij = zbuf + v;
     vx = vy = 0; vb = b; vh = h; achter = 0;
 }
 void gv_beeld_klaar(void) {
@@ -69,7 +99,12 @@ static void toestand(int laag) {
     if (s != src_nu) { spr(1, s); src_nu = s; }
     if (d != dst_nu) { spr(5, d); dst_nu = d; }
     if (aan_tex && (actief_tex != gebonden || actief_laag != laag)) {
-        laag_t *l = &t->l[laag]; UIT(0x4000); UIT(l->adres); UIT(l->stap); UIT((l->h - 1) << 16 | (l->b - 1)); UIT(l->b << 16); UIT(l->h << 16); actief_tex = gebonden; actief_laag = laag; gv_tel.binden++;
+        laag_t *l = &t->l[laag];
+#ifdef GV_FIFO
+        if (!l->data) return;
+        l->gebruik = ++klok; if (!l->adres) { plaats(l); stuur(l, 0, 0, l->blok / 4, l->h); }
+#endif
+        UIT(0x4000); UIT(l->adres); UIT(l->stap); UIT((l->h - 1) << 16 | (l->b - 1)); UIT(l->b << 16); UIT(l->h << 16); actief_tex = gebonden; actief_laag = laag; gv_tel.binden++;
     }
 }
 
@@ -225,15 +260,15 @@ void glShadeModel(GLenum m) {}
 void glBindTexture(GLenum d, GLuint n) { if (n >= MAX_TEX) { printf("te veel texturen: %u\n", n); n = 0; } gebonden = n; }
 void glTexParameterf(GLenum d, GLenum w, float x) { tex_t *t = &tex[gebonden]; if (w == GL_TEXTURE_MAG_FILTER) t->lineair = x == GL_LINEAR; if (w == GL_TEXTURE_MIN_FILTER) t->mip = x >= GL_NEAREST_MIPMAP_NEAREST; }
 static void vul(tex_t *t, laag_t *l, int x, int y, int b, int h, GLenum vorm, const uint8_t *d) {
-#ifdef GV_FIFO                                                                          /* opdracht 10: adres, regelafstand, breedte in bytes, hoogte, en dan de woorden; zo blijft alles op volgorde */
-    int n = b * t->bpp / 4; if (b * t->bpp & 3 || x * t->bpp & 3) { printf("textuurdeel %d+%d past niet op woorden\n", x, b); return; }
-    RUIMTE(); UIT(10); UIT(l->adres + y * l->blok + x * t->bpp); UIT(l->blok); UIT(n * 4); UIT(h);
+#ifdef GV_FIFO                                                                          /* in de eigen kopie zetten, en ook op de kaart als de laag daar staat */
+    int n = b * t->bpp / 4, x4 = x * t->bpp / 4; if (b * t->bpp & 3 || x * t->bpp & 3) { printf("textuurdeel %d+%d past niet op woorden\n", x, b); return; }
 #define P16(d) (t->fmt == 4 ? (d)[0] >> 3 << 11 | (d)[1] >> 2 << 5 | (d)[2] >> 3 : t->fmt == 6 ? (d)[3] >> 7 << 15 | (d)[0] >> 3 << 10 | (d)[1] >> 3 << 5 | (d)[2] >> 3 : (d)[3] >> 4 << 12 | (d)[0] >> 4 << 8 | (d)[1] >> 4 << 4 | (d)[2] >> 4)
     for (int j = 0; j < h; j++) {
-        if (t->bpp == 1) for (int i = 0; i < n; i++, d += 4) UIT((uint32_t)d[0] << 24 | d[1] << 16 | d[2] << 8 | d[3]);
-        else for (int i = 0; i < n; i++, d += 8) UIT((uint32_t)(P16(d)) << 16 | (P16(d + 4)));
-        RUIMTE();
+        uint32_t *r = l->data + (y + j) * (l->blok / 4) + x4;
+        if (t->bpp == 1) for (int i = 0; i < n; i++, d += 4) *r++ = (uint32_t)d[0] << 24 | d[1] << 16 | d[2] << 8 | d[3];
+        else for (int i = 0; i < n; i++, d += 8) *r++ = (uint32_t)(P16(d)) << 16 | (P16(d + 4));
     }
+    if (l->adres) { l->gebruik = ++klok; stuur(l, x4, y, n, h); }
 #else
     for (int j = 0; j < h; j++) {
         uint8_t *r = MEM + l->adres + (y + j) * l->blok + x * t->bpp;
@@ -243,22 +278,33 @@ static void vul(tex_t *t, laag_t *l, int x, int y, int b, int h, GLenum vorm, co
             *(uint16_t *)r = v >> 8 | v << 8;
         }
     }
-#endif
     gv_tel.texbytes += b * h * t->bpp;
+#endif
 }
 void glTexImage2D(GLenum doel, int laag, int intern, int b, int h, int rand, GLenum vorm, GLenum type, const void *d) {
     tex_t *t = &tex[gebonden]; laag_t *l = &t->l[laag]; if (laag >= 10) return;
     if (laag == 0) {
         int fmt = 4; if (vorm == GL_LUMINANCE || vorm == GL_INTENSITY) fmt = 2;
         else if (intern == 4 || intern == GL_RGBA) { const uint8_t *a = d; fmt = 6; for (int i = 0; i < b * h; i++) if (a[4 * i + 3] != 0 && a[4 * i + 3] != 255) { fmt = 5; break; } }
-        if (t->fmt != fmt || l->b != b || l->h != h) { memset(t->l, 0, sizeof t->l); t->fmt = fmt; t->bpp = fmt == 2 ? 1 : 2; }
+        if (t->fmt != fmt || l->b != b || l->h != h) {
+#ifdef GV_FIFO
+            for (int i = 0; i < 10; i++) weg_laag(&t->l[i]);
+#endif
+            memset(t->l, 0, sizeof t->l); t->fmt = fmt; t->bpp = fmt == 2 ? 1 : 2; }
         t->lagen = 1;
     } else if (laag == t->lagen && b >= 8 && h >= 8) t->lagen = laag + 1; else return;     /* kleiner dan 8 x 8 heeft geen zin per veelhoek */
+#ifdef GV_FIFO
+    if (!l->data) {
+        int s = b * t->bpp; if (s < 16) s = 16; l->b = b; l->h = h; l->blok = s; l->stap = stap_code(s); l->data = calloc(h, s); gv_tel.texturen += s * h;
+        if (stap_code(s) == ~0u || !l->data) { printf("textuur %d x %d kan niet\n", b, h); exit(1); }
+    }
+#else
     if (!l->adres) {
         int s = b * t->bpp; if (s < 16) s = 16; l->b = b; l->h = h; l->blok = s; l->stap = stap_code(s); l->adres = vrij; vrij = (vrij + s * h + 15) & ~15u;
         if (stap_code(s) == ~0u || vrij > VRT_MB << 20) { printf("textuur %d x %d past niet (%u bytes in gebruik)\n", b, h, vrij); vrij = l->adres; l->adres = begin; }
     }
+#endif
     if (actief_tex == gebonden) actief_tex = -1;
     vul(t, l, 0, 0, b, h, vorm, d);
 }
-void glTexSubImage2D(GLenum doel, int laag, int x, int y, int b, int h, GLenum vorm, GLenum type, const void *d) { tex_t *t = &tex[gebonden]; if (t->l[laag].adres) vul(t, &t->l[laag], x, y, b, h, vorm, d); }
+void glTexSubImage2D(GLenum doel, int laag, int x, int y, int b, int h, GLenum vorm, GLenum type, const void *d) { tex_t *t = &tex[gebonden]; if (t->l[laag].b) vul(t, &t->l[laag], x, y, b, h, vorm, d); }

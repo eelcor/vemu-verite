@@ -1388,3 +1388,25 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 - `pc/tb_dos.sv`: `+dmemin` vult het geheugen van de Voodoo vooraf en `+slaap` laat de kaarten stilstaan tot het eerste gebruik; zo hoeft een meting niet door het opstarten van DOS.
 - Toetsen: `make koppel-test` (49) en vier erbij in `tests/voodoo_test.py`.
 - GLQuake op de RISC-V-kernen van ronde 54 `[M]`: 5.547.526 klokslagen per beeld enkel, 2.778.985 dubbel (320x200, alleen de processor).
+
+## Ronde 56: GLQuake op de Vérité, op de kaart
+
+28 december 2026. De DOS-versie uit ronde 54 op `verite_1768_dos18.rbf`, zonder nieuw FPGA-ontwerp. Twee fouten in ons programma, die QEMU niet liet zien omdat daar alles op nul begon:
+
+- **%128 bij het starten** `[M]`: V2000GL.UC begint met `bez %128`. Is dat register niet 0, dan zet de microcode niets klaar maar haalt hij een bewaarde toestand uit zijn eigen geheugen op, met alle registers van de Pixel Engine. %129 is het adres waar hij
+  vier plus de plaats van zijn toestand neerzet. SoftReset wist de registers niet, dus na de ROM staat daar van alles in; gevolg: een willekeurig PMask en verkeerde kleuren. `vrt_dos.c` zet beide nu op 0.
+- **Geheugen**: het bord geeft de Vérité 8 MB (`CHIPBITS` in `verite_1768.sv`); schrijven daarboven doet niets. De tekenlaag ging uit van 16 MB, en de belichting stond er net boven. `vrt_dos.c` laat de kern nu zelf nagaan of er 16, 8 of 4 MB is.
+- **Texturen wisselen**: met `GV_FIFO` staan alle texturen in het geheugen van de pc; een laag gaat pas naar de kaart als hij gebruikt wordt, en is die vol, dan gaat de langst ongebruikte eruit. Dat mag midden in een beeld, omdat alles op volgorde door de FIFO gaat.
+  Met 4 MB beginnen de beelden op 256 KB (de microcode gebruikt tot 0x12F7C `[M]`). `-kaart 4` doet alsof de kaart 4 MB heeft.
+- **Gemeten op de kaart** `[M]` (`timedemo demo1`, 969 beelden, stand 3, met geluid):
+
+| Beeld | Kaart van 8 MB | Beperkt tot 4 MB | Gewisseld per beeld bij 4 MB |
+|---|---|---|---|
+| 320x200 | 29,7 | 29,7 | 0,2 |
+| 512x384 | 22,4 | niet gemeten | |
+| 640x480 | 15,9 | 14,3 | 5,5 (117 KB) |
+
+  GLQuake op de Voodoo haalt op dezelfde pc 16,6 met geluid. Op 640x480 wacht de processor het meest op de chip, op 320x200 bijna niet meer.
+- **Registers teruglezen**: `-toestand` zet bij het afsluiten de 40 registers van de Pixel Engine in `GLV.TXT`. De vastgehouden kern leest ze van 0xFFE00800 `[S]` tabel 10.
+- **QEMU**: het apparaat `verite` begint nu met willekeurig geheugen en willekeurige registers, zoals een echte kaart (`rommel=0` zet dat uit). De oude versie geeft daarmee ook in QEMU een onbruikbaar beeld.
+- Toetsen: `tests/glqv_test.py` (18): ook met 120 texturen op een kaart van 4 en 16 MB, waarbij elke driehoek zijn eigen textuur moet vinden.

@@ -184,7 +184,7 @@ pc/qemu/bouw.sh
 make vrtbios-test
 python3 tools/vquake.py /tmp/vquake 8 3      # acht beelden van de vQuake-demo, om de 3 seconden
 ```
-Opties van het apparaat: `logboek=` (registers), `fifo=` (FIFO en geheugenvenster, om los na te spelen) en `regels=` (hoeveel regels). vQuake en V2DOSFIX zijn van derden en staan alleen lokaal in `pc/dos/`.
+Opties van het apparaat: `logboek=` (registers), `fifo=` (FIFO en geheugenvenster, om los na te spelen), `regels=` (hoeveel regels) en `rommel=` (beginwaarde voor willekeurig geheugen en willekeurige registers, zoals op een echte kaart; 0 = alles nul). vQuake en V2DOSFIX zijn van derden en staan alleen lokaal in `pc/dos/`.
 
 ## GLQuake voor DOS
 
@@ -198,6 +198,16 @@ Opties van het apparaat: `logboek=` (registers), `fifo=` (FIFO en geheugenvenste
 
 De chip en de processor werken tegelijk: texturen en beeldwissels gaan ook door de FIFO, en de chip meldt zich na elk beeld. De processor loopt hoogstens een beeld vooruit.
 
+Alle texturen (9 MB) staan in het geheugen van de pc. Op de kaart staat alleen wat nodig is; is die vol, dan gaat de langst ongebruikte textuur eruit. Het programma kijkt zelf of de kaart 4, 8 of 16 MB heeft. Op de FPGA-kaart, `timedemo demo1` met geluid, in beelden per seconde:
+
+| Beeld | 8 MB | beperkt tot 4 MB (`-kaart 4`) |
+|---|---|---|
+| 320x200 | 29,7 | 29,7 |
+| 512x384 | 22,4 | niet gemeten |
+| 640x480 | 15,9 | 14,3 |
+
+![GLQuake op de Vérité, van de kaart afgelezen](../docs/schermen/glquake_verite.jpg)
+
 ```sh
 make glqv-test                                                       # toetsen, zonder Quake, DOS of driver
 DJGPP=~/djgpp python3 pc/quake/bouw.py uit                           # uit/GLQVS.EXE
@@ -205,4 +215,4 @@ python3 tools/glqv.py schijf quake.img glqv.img uit/GLQVS.EXE V2000GL.UC
 python3 tools/glqv.py speel glqv.img proef --opties="-width 320 +timedemo demo1"
 ```
 
-In DOS: `GLV`, met opties zoals `-width 320` (ook 400, 512, 640 en 800), `-gamma 1` (standaard 0,7: donkere kleuren lichter) en `-nosound`. `-stop +timedemo demo1` zet de meting achter `GLV.TXT`.
+In DOS: `GLV`, met opties zoals `-width 320` (ook 400, 512, 640 en 800), `-gamma 1` (standaard 0,7: donkere kleuren lichter) en `-nosound`. `-stop +timedemo demo1` zet de meting achter `GLV.TXT`; `-kaart 4` doet alsof er 4 MB op de kaart zit en `-toestand` bewaart bij het afsluiten de registers van de Pixel Engine.

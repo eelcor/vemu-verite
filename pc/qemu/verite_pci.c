@@ -28,7 +28,7 @@ struct VeriteState {
     uint32_t r[64];                     /* registers die vemu niet kent: 0x70-0x7C, 0xA0-0xAC en 0xC0-0xFC */
     char *logboek, *opdrachten;
     FILE *log, *fifo;
-    uint32_t vorig, regels; uint64_t zelfde;
+    uint32_t vorig, regels, rommel; uint64_t zelfde;
 };
 
 /* Plaats van de beeldstraal bij 60 beelden per seconde: CRTCStatus [S] tabel 5.14b, en het begin en einde van de onderdrukking aan vemu melden. */
@@ -206,6 +206,11 @@ static void verite_realize(PCIDevice *p, Error **errp)
     VeriteState *s = VERITE(p);
     s->v = vrt_new(GEHEUGEN);
     vrt_reset(s->v, 1);
+    if (s->rommel) {                                    /* zoals een echte kaart na het aanzetten: willekeurig geheugen en willekeurige registers */
+        uint32_t x = s->rommel;
+        for (uint32_t i = 0; i < GEHEUGEN; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; s->v->mem[i] = x >> 11; }
+        for (int i = 0; i < 128; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; s->v->gpr[i] = x; }
+    }
     s->r[0x70 / 4] = 2u << 16;                          /* Mode: VGA */
     if (s->logboek) { s->log = fopen(s->logboek, "w"); }
     if (s->opdrachten) { s->fifo = fopen(s->opdrachten, "w"); }
@@ -228,6 +233,7 @@ static void verite_exit(PCIDevice *p)
 static const Property verite_props[] = {
     DEFINE_PROP_STRING("logboek", VeriteState, logboek),        /* alle registertoegangen */
     DEFINE_PROP_STRING("fifo", VeriteState, opdrachten),        /* FIFO en geheugenvenster, zie noteer() */
+    DEFINE_PROP_UINT32("rommel", VeriteState, rommel, 1),       /* beginwaarde voor willekeurige inhoud; 0 = alles nul */
     DEFINE_PROP_UINT32("regels", VeriteState, regels, 4000000),
 };
 static void verite_class_init(ObjectClass *c, const void *data)

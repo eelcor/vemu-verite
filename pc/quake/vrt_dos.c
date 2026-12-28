@@ -34,6 +34,16 @@ static uint32_t laad(const char *naam) {                                 /* ELF,
     }
     return be32(b + 24);
 }
+/* Hoeveel MB kan de chip zelf bereiken? Vlak onder 16, 8 en 4 MB een eigen getal zetten en teruglezen: ontbreekt het geheugen, dan komt er iets anders terug,
+ * en keert het adres terug naar het begin, dan heeft de kleinere maat het overschreven. */
+static int geheugen(void) {
+    int mb; for (mb = 16; mb >= 4; mb /= 2) { voer(0x77F00000 | (mb * 16 - 1)); voer(0x76F10000 | mb); voer(0x7A00F1F0); }
+    for (mb = 16; mb > 4; mb /= 2) {
+        uint32_t w; voer(0x77F00000 | (mb * 16 - 1)); voer(0x72F200F0); voer(0); voer(0); voer(0x76F10400); voer(0x7A00F2F1); voer(0); voer(0);
+        w = *(volatile uint32_t *)(ven + 0x400); if (be32((uint8_t *)&w) == (uint32_t)mb) break;
+    }
+    return mb;
+}
 void vrt_open(int breed, int hoog) {
     static const short S[][3] = { { 0x10E, 320, 200 }, { 0x130, 320, 240 }, { 0x131, 400, 300 }, { 0x132, 512, 384 }, { 0x133, 640, 400 }, { 0x111, 640, 480 }, { 0x114, 800, 600 } };
     int i, app, stand = 0; uint32_t start; __dpmi_regs r;
@@ -50,7 +60,15 @@ void vrt_open(int breed, int hoog) {
     if (!(start = laad("V2000GL.UC"))) fout("V2000GL.UC niet gevonden");
     memset(&r, 0, sizeof r); r.x.ax = 0x4F02; r.x.bx = stand; __dpmi_int(0x10, &r); if (r.x.ax != 0x4F) fout("de ROM kent deze beeldstand niet"); bezig = 1;
     voer(0x02252508); voer(0); voer(0); voer(0);                         /* ICacheOff uit [M] */
+    gv_mb = geheugen();
+    voer(0x76800000); voer(0x76810000);                                  /* %128 en %129 op 0: anders haalt de microcode een bewaarde toestand op die er niet is [M], en na de ROM staat er van alles in */
     voer(0x6C000000 | start >> 2); voer(0); R8(0x48) = 0;                /* sprong naar het begin, en loslaten */
+}
+/* De 40 registers van de Pixel Engine teruglezen [S] tabel 10: de vastgehouden kern haalt ze van 0xFFE00800 en zet ze op 0x400. Alleen vlak voor het stoppen. */
+void vrt_toestand(uint32_t *u) {
+    int n; R8(0x48) = 2; voer(0x76F00800); voer(0x77F1FFE0); voer(0x15F0F0F1); voer(0x76F10400);
+    for (n = 0; n < 40; n++) { voer(0x72F200F0u | (2 * n) << 8); voer(0); voer(0); voer(0x7A00F2F1u | n << 16); }
+    voer(0); for (n = 0; n < 40; n++) { uint32_t w = *(volatile uint32_t *)(ven + 0x400 + 4 * n); u[n] = be32((uint8_t *)&w); }
 }
 void vrt_dicht(void) {
     __dpmi_regs r; if (!bezig) return; bezig = 0; R8(0x48) = 2; memset(&r, 0, sizeof r); r.x.ax = 3; __dpmi_int(0x10, &r);

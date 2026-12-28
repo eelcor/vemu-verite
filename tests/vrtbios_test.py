@@ -18,8 +18,9 @@ with tempfile.TemporaryDirectory() as t:
         print("OVERGESLAGEN: geen QEMU met de Vérité-kaart; eerst pc/qemu/bouw.sh draaien")
         sys.exit(fout)
     subprocess.run(["yasm", "-f", "bin", "-o", boot, os.path.join(R, "tests", "vrtbios_boot.asm")], check=True)
+    # rommel=0: de proef start het kleurentabelprogramma los, zonder de eerste kleur in %128 te zetten; dat doet de microcode anders
     try:
-        subprocess.run([Q, "-machine", "pc", "-vga", "std", "-display", "none", "-serial", "file:" + uit, "-device", "verite", "-option-rom", rom,
+        subprocess.run([Q, "-machine", "pc", "-vga", "std", "-display", "none", "-serial", "file:" + uit, "-device", "verite,rommel=0", "-option-rom", rom,
                         "-device", "isa-debug-exit,iobase=0xf4,iosize=1", "-drive", "file=%s,format=raw,if=floppy" % boot, "-boot", "a"], timeout=15)
     except subprocess.TimeoutExpired:
         print("FOUT  QEMU stopte niet binnen 15 s")
