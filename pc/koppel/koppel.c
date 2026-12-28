@@ -81,7 +81,7 @@ static void verite(void) {
 }
 static void rust(void) { long n = 100000000; int k = 0; while (k < 3) { k = *(volatile uint32_t *)voodoo >> 7 & 7 ? 0 : k + 1; if (!--n) fout("de Voodoo blijft bezig"); } }
 static void begin(void) {                                                /* de beeldstand. Een echte Voodoo wil ook zijn klok en DAC ingesteld hebben, zoals Glide doet */
-    unsigned i, k, s, t; if ((vd = zoek(0x0001121A, ~0u)) < 0) fout("geen Voodoo gevonden");
+    unsigned i, k, s, t; if ((vd = zoek(0x0001121A, ~0u)) < 0 && (vd = zoek(0x0002121A, ~0u)) < 0) fout("geen Voodoo gevonden");
 #ifdef KAAL
     zet(vd, 0x10, 0xE2000000);
 #endif

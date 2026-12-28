@@ -37,6 +37,8 @@ start:  cli
         mov  ebx, 0x80000000
 .zoek:  xor  al, al
         call lees
+        cmp  eax, 0x0002121A            ; een Voodoo 2 tekent dezelfde driehoek
+        je   .ja
         cmp  eax, 0x0001121A
         je   .ja
         add  ebx, 0x800

@@ -18,6 +18,12 @@ niveau nu na de deling; hier alleen de aansluitingen: 1/W-hellingen mee met elk 
 
 4. Na een beeldwissel die op de terugslag wacht, tekende zSST meteen door: in het beeld dat nog getoond moest worden. Dat gaf gescheurde beelden. Tekenen wacht nu tot de
 wissel gedaan is, zoals bij een Voodoo met twee beelden. Zie ronde 50.
+
+sst1_frontend.sv: kwam er een rechtstreekse schrijfactie (fbiInit en dergelijke) binnen op de klok waarop de rij er ook een afleverde, dan ging die uit de rij verloren.
+Nu wacht de rij dan één klok. Zie ronde 57.
+
+Met VOODOO2=1 in de omgeving (of TWEE = True) komt daar HERSTEL2 bij: geen fouten, maar wat een Voodoo 2 meer heeft. De registers van de tweede textuureenheid
+(chipkeuze bit 2), zijn eigen S, T en 1/W per punt, pc/voodoo2_tmus.sv op de plaats van de ene eenheid, en beeldregels per 32 punten. Zie ronde 57.
 """
 import os, sys
 HERSTEL = {"fbi/sst1_fbi.sv": [
@@ -58,16 +64,63 @@ HERSTEL = {"fbi/sst1_fbi.sv": [
      "                tex_sw <= p2_mode[0] ? 24'(p2_rounded_s >>> p2_q_msb) : 24'sd0; tex_tw <= p2_mode[0] ? 24'(p2_rounded_t >>> p2_q_msb) : 24'sd0;\n"),
     ("                        16'sd9216) >>> 2;\n", "                        16'sd9216) >>> 1;    // herstel: de wortel van het kwadraat\n"),
     ("$signed({1'b0, 7'd29, 8'd0}) -\n", "$signed({1'b0, 7'd30, 8'd0}) -    // herstel: 1/W is 2.30\n"),
+], "frontend/sst1_frontend.sv": [
+    ("    assign fifo_pop_ready = fifo_pop_valid && pop_allowed &&\n",
+     "    assign fifo_pop_ready = fifo_pop_valid && pop_allowed && !direct_write_valid &&      // herstel: er is maar een schrijfpoort\n"),
 ]}
+HERSTEL2 = {"sst1_pkg.sv": [
+    ("        logic [8:0][31:0] tmu_state;\n", "        logic [8:0][31:0] tmu_state;\n        logic [8:0][31:0] tmu1_state;      // de tweede textuureenheid\n        logic [8:0][63:0] stw1;            // zijn S, T, 1/W: begin, per x, per y\n"),
+    ("        logic [7:0]          other_alpha;\n", "        logic [7:0]          other_alpha;\n        logic signed [63:0]  s1, t1, w1;   // voor de tweede textuureenheid\n"),
+    ("        logic        table_write;\n", "        logic        table_write;\n        logic [1:0]  tmu;                  // voor welke textuureenheid\n"),
+], "frontend/sst1_regfile.sv": [
+    ("    input  logic                          write_valid,\n", "    input  logic                          write_valid,\n    input  logic                          voor0, voor1,    // eerste en tweede textuureenheid; voor0 ook de rest van de chip\n"),
+    ("            if (write_valid) begin\n", "            if (write_valid && voor1) begin\n"
+     "                for (state_index = 0; state_index < 30; state_index = state_index + 1)\n"
+     "                    if (write_address == 12'h008 + 12'(state_index * 4) && stw_slot(state_index) >= 0)\n"
+     "                        render_state.stw1[stw_slot(state_index)] <= write_extended_valid ? write_extended_data : 64'($signed(write_data));\n"
+     "                for (state_index = 0; state_index < 9; state_index = state_index + 1)\n"
+     "                    if (write_address == 12'h300 + 12'(state_index * 4))\n"
+     "                        render_state.tmu1_state[state_index] <= merge_bytes(render_state.tmu1_state[state_index], write_data, write_byte_enable);\n"
+     "            end\n            if (write_valid && voor0) begin\n"),
+], "frontend/sst1_frontend.sv": [
+    ("        .write_valid(regfile_write_valid),\n", "        .write_valid(regfile_write_valid),\n"
+     "        .voor0(direct_write_valid || fifo_pop_entry.chip_select == 0 || (fifo_pop_entry.chip_select[1:0] & zsst1_reg_chip_mask(fifo_pop_entry.register_address)) != 0),\n"
+     "        .voor1(!direct_write_valid && (fifo_pop_entry.chip_select == 0 || fifo_pop_entry.chip_select[2])),\n"),
+    ("                             zsst1_reg_chip_mask(fifo_pop_entry.register_address)) != 0);\n",
+     "                             (zsst1_reg_chip_mask(fifo_pop_entry.register_address) | {1'b0, zsst1_reg_chip_mask(fifo_pop_entry.register_address)[1] && !popped_command, 2'b00})) != 0);\n"),
+    ("        texture_cmd.table_write = popped_texture_table;\n", "        texture_cmd.table_write = popped_texture_table;\n"
+     "        texture_cmd.tmu = popped_texture_table ? {fifo_pop_entry.chip_select == 0 || fifo_pop_entry.chip_select[2], fifo_pop_entry.chip_select == 0 || fifo_pop_entry.chip_select[1]} :\n"
+     "                          fifo_pop_entry.region[0] ? 2'b00 : {fifo_pop_entry.region_offset[21], !fifo_pop_entry.region_offset[21]};\n"),
+], "sst1_device.sv": [
+    ("    input  logic [23:0]                       texture_memory_size,\n", "    input  logic [23:0]                       texture_memory_size,\n    input  logic                              halve_tegel,    // fbiInit6 bit 30\n"),
+    ("        .memory_base(fbi_memory_base),\n", "        .halve_tegel, .memory_base(fbi_memory_base),\n"),
+    ("    sst1_tmu tmu (\n", "    voodoo2_tmus tmu (\n"),
+], "fbi/sst1_fbi.sv": [
+    ("    input  logic [39:0]                     memory_base,\n", "    input  logic                            halve_tegel,\n    input  logic [39:0]                     memory_base,\n"),
+    ("        row_width = {20'd0, work.fbi_init1[7:4]} << 7;\n", "        row_width = {18'd0, work.fbi_init1[24], work.fbi_init1[7:4], halve_tegel} << 6;     // per 32 punten\n"),
+    ("({16'd0, lfb.state.fbi_init1[7:4]} << 7)", "({14'd0, lfb.state.fbi_init1[24], lfb.state.fbi_init1[7:4], halve_tegel} << 6)", 5),
+    ("        texture_sample.state = work;\n", "        texture_sample.s1 = tweede[0]; texture_sample.t1 = tweede[1]; texture_sample.w1 = tweede[2];\n        texture_sample.state = work;\n"),
+    ("    logic stream_step, stream_issue, stream_dispatch, stream_pipeline_fire;\n", "    logic stream_step, stream_issue, stream_dispatch, stream_pipeline_fire;\n    logic signed [63:0] tweede [0:2];    // S, T en 1/W van de tweede textuureenheid voor dit punt\n    logic signed [17:0] tweede_dx, tweede_dy;\n"
+     "    assign tweede_dx = (raster_x <<< 4) + 8 - ax;\n    assign tweede_dy = (raster_y <<< 4) + 8 - ay;\n"
+     "    always_ff @(posedge clk) if (state == ST_TRI_STREAM ? stream_issue : state == ST_TRI_TEST)\n"
+     "        for (int i = 0; i < 3; i++) tweede[i] <= $signed(work.stw1[i]) + (($signed(work.stw1[3 + i]) * tweede_dx + $signed(work.stw1[6 + i]) * tweede_dy) >>> 4);\n"),
+]}
+TWEE = bool(os.environ.get("VOODOO2"))
+def lijst():
+    """Alle bestanden met een wijziging, met hun (oud, nieuw, aantal)."""
+    r = {k: list(v) for k, v in HERSTEL.items()}
+    if TWEE:
+        for k, v in HERSTEL2.items(): r[k] = r.get(k, []) + v
+    return r
 def herstel(naam, tekst):
-    """Geeft de tekst van een zSST-bestand terug, hersteld als het in HERSTEL staat."""
-    naam = os.path.basename(naam); paren = {os.path.basename(k): v for k, v in HERSTEL.items()}.get(naam, [])
-    for oud, nieuw in paren:
-        if tekst.count(oud) != 1: raise SystemExit("zsst_herstel: %s ziet er anders uit dan verwacht; kijk of de fout daar al hersteld is" % naam)
+    """Geeft de tekst van een zSST-bestand terug, hersteld als het in HERSTEL staat (met TWEE ook in HERSTEL2)."""
+    naam = os.path.basename(naam); paren = {os.path.basename(k): v for k, v in lijst().items()}.get(naam, [])
+    for oud, nieuw, *n in paren:
+        if tekst.count(oud) != (n or [1])[0]: raise SystemExit("zsst_herstel: %s ziet er anders uit dan verwacht; kijk of de fout daar al hersteld is" % naam)
         tekst = tekst.replace(oud, nieuw)
     return tekst
 if __name__ == "__main__":
     z, uit = sys.argv[1:3]; os.makedirs(uit, exist_ok=True)
-    for n in HERSTEL:
+    for n in lijst():
         with open(f"{z}/{n}") as f: t = herstel(n, f.read())
         with open(f"{uit}/{os.path.basename(n)}", "w") as f: f.write(t)

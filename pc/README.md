@@ -112,6 +112,21 @@ ZSST=../zSST DRADEN=6 pc/bouw.sh ../z86 /tmp/vdxbord dos $PWD/../z86_pc voodoo
 (cd /tmp/vdxbord/run && ../tb_1768dos +voodoo +rom=/tmp/vdxpc/voodoo.rom +q=/tmp/q.hex +vuit=/tmp/vdxbeeld)
 python3 tests/voodoo_test.py --bord /tmp/vdxbeeld /tmp/vdxbeeld.png
 ```
+Met `VOODOO2=1` ervoor maken `pc/bouw_dos.sh` en `pc/bouw.sh` er een Voodoo 2 van; dezelfde proeven horen dan ook te slagen. Zie ronde 57 in `SPEC_NOTES.md`.
+
+| Bestand | Wat |
+|---|---|
+| `voodoo2_voor.sv` | opdrachtenrij (CMDFIFO), driehoeken opzetten en de extra registers van de Voodoo 2 |
+| `voodoo2_tmus.sv` | twee textuureenheden van zSST achter elkaar |
+| `voodoo_sim.sv`, `qemu/voodoo_model.cpp`, `qemu/voodoo_pci.c` | de RTL van de Voodoo als PCI-kaart in QEMU |
+
+```sh
+python3 tests/voodoo2_test.py                          # voorstuk naast het rekenmodel tools/voodoo2_model.py (Icarus)
+python3 tests/voodoo2_test.py --zsst ../zSST           # de hele kaart in Verilator, vlak met twee texturen
+sh pc/qemu/bouw.sh                                     # QEMU met onze kaarten
+python3 tools/voodoo_qemu.py cc ../zSST /tmp/vd2 && python3 tools/voodoo_qemu.py lib /tmp/vd2
+GL=fxmesa AANTAL=9 python3 tools/voodoo_qemu.py start /tmp/vd2 /tmp/vd2uit 30     # QDOS met de echte Glide; EEN=1 bij cc en start is een Voodoo 1
+```
 `+vbeeld=bestand` bewaart het beeld van de Vérité: een regel met breedte, hoogte, formaat en regelafstand, dan de rijen.
 
 Is de z86 goed hersteld? `yasm -f bin -o /tmp/deling.bin pc/deling.asm && /tmp/dospc/draai +bios=/tmp/deling.bin +stop` hoort `0000 0000 0000 KLAAR` te geven (zonder herstel `0006 0000 0000`).
@@ -134,6 +149,7 @@ python3 pc/quartus.py ../z86 <uitvoermap> ../z86_pc      # Quartus-project met d
 python3 pc/quartus.py ../z86 <uitvoermap> ../z86_pc vrt klok=80   # Vérité als PCI-kaart, en de processor op een eigen klok van 80 MHz
 python3 pc/quartus.py ../z86 <uitvoermap> ../z86_pc vrt vol       # met de volledige z86 (drie opdrachten breed) in plaats van de kleine
 python3 pc/quartus.py ../z86 <uitvoermap> ../z86_pc vrt vol voodoo=../zSST klok=57   # en een Voodoo 1 ernaast (ronde 43)
+python3 pc/quartus.py ../z86 <uitvoermap> ../z86_pc vrt vol voodoo=../zSST voodoo2 geluid klok=57   # Voodoo 2 en geluid (ronde 57)
 pc/bouw.sh ../z86 /tmp/dosbord dos $PWD/../z86_pc        # hetzelfde bord in Verilator; met `vrt` erachter hangt de Vérité als PCI-kaart aan de pc, net als bij quartus.py
 (cd /tmp/dosbord/run && ../tb_1768dos +rom=/tmp/dospc/test.rom +q=/tmp/q.hex +vuit=/tmp/beeld)   # q.hex: python3 tests/dos_beeld.py q; daarna dos_beeld.py /tmp/beeld
 python3 tools/dos1768.py toets --vrtjtag fpga1768/host/linux/op_afstand.sh             # testprogramma op de kaart

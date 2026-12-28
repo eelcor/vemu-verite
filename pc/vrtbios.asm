@@ -54,12 +54,14 @@ begin:  pushad
         mov ecx, 3                      ; geheugen en poorten aan
         call cfg_w
         call wis                        ; alleen hier: een BIOS met PCI kan boven in het geheugen al tabellen hebben gezet
-.p9:    ; Een Voodoo ernaast (121A:0001) krijgt E2000000, 16 MB; ook alleen als hij nog geen adres heeft.
+.p9:    ; Een Voodoo ernaast (121A:0001, of 0002: een Voodoo 2) krijgt E2000000, 16 MB; ook alleen als hij nog geen adres heeft.
         xor bx, bx
 .d1:    xor di, di
         call cfg_a
         call cfg_r
         cmp eax, 0001121Ah
+        je .d2
+        cmp eax, 0002121Ah
         je .d2
         add bx, 8
         cmp bx, 100h

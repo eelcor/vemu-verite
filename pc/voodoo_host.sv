@@ -17,9 +17,11 @@
 //   koppel   de uitvoer van een Vérité rechtstreeks in de lange rij, zonder processor (ronde 55). Dat bestond niet op de echte kaart. Bit 0 van configuratieregister
 //            0x44 zet het aan. De stroom is een kopwoord (adres | aantal << 24) met zoveel woorden voor opeenvolgende registers. Staat bit 0 van het adres aan, dan is
 //            het een bericht voor de processor: het laatste woord staat dan in bits 31:16 van 0x44. De bus gaat voor als beide iets hebben.
+//   Voodoo 2 (V2 = 1): apparaat 0002, versie 2; de rest zit in voodoo2_voor.sv en voodoo2_tmus.sv. Staat de CMDFIFO aan, dan antwoorden ook cmdFifoReadPtr en cmdFifoDepth
+//            buiten de rij om: Glide kijkt daar voortdurend naar om te zien of er plaats is. De leeswijzer kan wat achterlopen; dan lijkt er minder plaats, en dat is veilig.
 // PCI-registers [B]: fabrikant 121A, apparaat 0001, één venster van 16 MB op 0x10, initEnable op 0x40 (bit 0 fbiInit schrijven, bit 2 DAC terug via fbiInit2).
 `default_nettype none
-module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, parameter [31:0] BASIS = 32'd0, parameter integer BEELD = 833_333, parameter integer LIJNEN = 525, parameter integer LANG = 15) (
+module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, parameter [31:0] BASIS = 32'd0, parameter integer BEELD = 833_333, parameter integer LIJNEN = 525, parameter integer LANG = 15, parameter V2 = 0) (
     input  wire         clk, rst,
     input  wire         b_req, b_we, b_io,
     input  wire  [31:2] b_addr,
@@ -78,7 +80,9 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     input  wire         v_bezig,                             // de chip heeft nog werk, ook een wissel die op de terugslag wacht
     output reg   [31:0] m_bezig, m_wacht, m_woord,           // meten, in clk: klokken dat de Voodoo bezig is, dat de bus op hem wacht, en geschreven woorden
     output wire  [15:0] rij_n,                               // woorden in de lange rij
-    input  wire         v_wissel, v_aan, v_kader             // beeld gewisseld, videokant actief, welk beeld (0 of 1) is te zien
+    input  wire         v_wissel, v_aan, v_kader,            // beeld gewisseld, videokant actief, welk beeld (0 of 1) is te zien
+    input  wire         v_rij_aan, v_halve,                  // alleen Voodoo 2, zie voodoo2_voor.sv: de CMDFIFO staat aan, fbiInit6 bit 30
+    input  wire  [23:0] v_rij_ptr                            // en cmdFifoReadPtr
 );
     // ------------------------------------------------------------ reset van de Voodoo
     reg r1;
@@ -97,19 +101,23 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     reg         leest;                                       // wacht op een woord van de Voodoo
     reg         h_vol, onderweg;                             // de lange rij is vol; er is iets geschreven of gevraagd dat de chip nog niet heeft
     wire        op_st = op_ven && !b_we && b_addr[23:22] == 2'b00 && b_addr[9:2] == 8'h00;    // statusregister, van welke chip dan ook
-    wire        neem = b_req && !b_ack && op_ven && !op_st && !leest && !h_vol;
+    // Voodoo 2: de stand van de CMDFIFO, met een wisselbit uit v_clk
+    reg         rij_b;                                       // aan volgens de bus, dus al terwijl de opdracht nog in de rij staat
+    reg         kr_aan; reg [23:0] kr_ptr;
+    wire        op_ptr = V2 != 0 && kr_aan && op_ven && !b_we && b_addr[23:21] == 3'b000 && (b_addr[9:2] == 8'h7A || b_addr[9:2] == 8'h7D);
+    wire        neem = b_req && !b_ack && op_ven && !op_st && !op_ptr && !leest && !h_vol;
     wire [31:0] stand;
     reg  [31:0] r;
     always @* begin
         r = ~32'd0;
         if (op_cf8) r = cf8;
         else if (op_cfc) case (cf8[7:2])
-            6'h00: r = 32'h0001_121A;
+            6'h00: r = V2 != 0 ? 32'h0002_121A : 32'h0001_121A;
             6'h01: r = {30'd0, cmd};
             6'h02: r = 32'h0400_0002;                        // klasse multimedia, versie 2 [A]
             6'h04: r = {bar, 24'd8};                         // mag vooruit gelezen worden
             6'h0F: r = {16'd0, 8'd1, irq};
-            6'h10: r = init;
+            6'h10: r = V2 != 0 ? {init[31:20], 8'h14, init[11:0]} : init;    // fabriek 1, versie 4 [B: Glide]
             6'h11: r = {post, 15'd0, k_aan};
             default: r = 32'd0;
         endcase
@@ -122,6 +130,8 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
         {rt3, rt2, rt1} <= {rt2, rt1, rt};
         if (b_req && !b_ack && b_we && op_cf8 && &b_be) cf8 <= b_wd;
         if (b_req && !b_ack && op_st) begin b_ack <= 1; b_rd <= stand; end
+        if (b_req && !b_ack && op_ptr) begin b_ack <= 1; b_rd <= b_addr[2] ? {16'd0, rij_n} : {8'd0, kr_ptr}; end
+        if (neem && b_we && b_addr[23:21] == 3'b000 && b_addr[9:2] == 8'h93 && init[0] && b_be[1]) rij_b <= V2 != 0 && b_wd[8];
         if (b_req && !b_ack && mijn && !op_ven && !(b_we && op_cfc && onderweg)) begin
             b_ack <= 1; b_rd <= r;
             if (b_we && op_cfc) case (cf8[7:2])
@@ -135,9 +145,23 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
         end
         if (neem) begin if (b_we) b_ack <= 1; else leest <= 1; end
         if (leest && rt3 != rt2) begin leest <= 0; b_ack <= 1; b_rd <= v_q; end
-        if (rst) begin b_ack <= 0; cf8 <= 0; bar <= 0; irq <= 0; cmd <= 0; init <= 0; k_aan <= 0; leest <= 0; rt1 <= 0; rt2 <= 0; rt3 <= 0; end
+        if (rst) begin b_ack <= 0; cf8 <= 0; bar <= 0; irq <= 0; cmd <= 0; init <= 0; k_aan <= 0; rij_b <= 0; leest <= 0; rt1 <= 0; rt2 <= 0; rt3 <= 0; end
     end
     always @(posedge v_clk) begin {v_remap, v_init, v_mem} <= init_v2; init_v2 <= init_v1; init_v1 <= {init[2], init[0], cmd[1]}; end
+
+    generate if (V2 != 0) begin : g_v2
+        reg         kt, k1, k2, k3; reg [3:0] kn; reg [24:0] kq;
+        always @(posedge v_clk) begin
+            kn <= kn + 4'd1; if (kn == 0) kq <= {v_rij_aan, v_rij_ptr}; if (kn == 2) kt <= !kt;      // kq staat al stil als kt aankomt, en nog elf tikken daarna
+            if (!v_rst_n) begin kt <= 0; kn <= 0; end
+        end
+        always @(posedge clk) begin
+            {k3, k2, k1} <= {k2, k1, kt}; if (k3 != k2) {kr_aan, kr_ptr} <= kq;
+            if (rst) begin k1 <= 0; k2 <= 0; k3 <= 0; kr_aan <= 0; kr_ptr <= 0; end
+        end
+    end else begin : g_v1
+        always @(posedge clk) begin kr_aan <= 0; kr_ptr <= 0; end
+    end endgenerate
 
     // ------------------------------------------------------------ koppeling: kopwoord uit elkaar halen, de rest als schrijfopdracht in de lange rij
     reg  [7:0]  k_n;                                         // woorden die nog bij het kopwoord horen
@@ -188,9 +212,11 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     reg         c_bezig, c_wt, c_terug, c_kader;             // in v_clk
     reg         cb1, cb2, w1, w2, w3, tr1, tr2, kd1, kd2;
     reg  [3:0]  rust_c;
-    reg  [7:0]  wissels;
     wire        rustig = &rust_c;
-    wire        w_erbij = neem ? b_we && b_addr[23:22] == 2'b00 && b_addr[9:2] == 8'h4A : k_w && k_a[23:22] == 2'b00 && k_a[9:2] == 8'h4A, w_eraf = w3 != w2 && wissels != 0;
+    reg  [7:0]  wissels;
+    reg  [11:0] lang_stil;                                   // met de CMDFIFO aan telt een losse swapbufferCMD al mee voordat het pakket komt: dan langer wachten met nul maken
+    wire        w_nul = rij_b ? &lang_stil : rustig;
+    wire        w_erbij = neem ? b_we && b_addr[23:22] == 2'b00 && !(b_addr[21] && rij_b) && b_addr[9:2] == 8'h4A : k_w && k_a[23:22] == 2'b00 && k_a[9:2] == 8'h4A, w_eraf = w3 != w2 && wissels != 0;
     assign stand = {1'b0, wissels > 7 ? 3'd7 : wissels[2:0], 16'hFFFF, 1'b0, kd2, {3{!rustig || onderweg}}, tr2, h_vol ? 6'd0 : 6'd63};
     always @(posedge v_clk) begin
         c_bezig <= v_bezig; c_terug <= v_terug; c_kader <= v_kader; if (v_wissel) c_wt <= !c_wt;
@@ -199,28 +225,30 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     always @(posedge clk) begin
         {cb2, cb1} <= {cb1, c_bezig}; {w3, w2, w1} <= {w2, w1, c_wt}; {tr2, tr1} <= {tr1, c_terug}; {kd2, kd1} <= {kd1, c_kader};
         rust_c <= erin || onderweg || cb2 ? 4'd0 : rustig ? rust_c : rust_c + 4'd1;
-        wissels <= rustig && !erin ? 8'd0 : wissels + w_erbij - w_eraf;
+        lang_stil <= !rustig || erin ? 12'd0 : &lang_stil ? lang_stil : lang_stil + 12'd1;
+        wissels <= w_nul && !erin ? 8'd0 : wissels + w_erbij - w_eraf;
         if (cb2 || onderweg) m_bezig <= m_bezig + 32'd1;
         if (leest || b_req && !b_ack && op_ven && !op_st && h_vol) m_wacht <= m_wacht + 32'd1;
         if (neem && b_we || k_w) m_woord <= m_woord + 32'd1;
-        if (rst) begin cb1 <= 0; cb2 <= 0; w1 <= 0; w2 <= 0; w3 <= 0; tr1 <= 0; tr2 <= 0; kd1 <= 0; kd2 <= 0; rust_c <= 0; wissels <= 0; m_bezig <= 0; m_wacht <= 0; m_woord <= 0; end
+        if (rst) begin cb1 <= 0; cb2 <= 0; w1 <= 0; w2 <= 0; w3 <= 0; tr1 <= 0; tr2 <= 0; kd1 <= 0; kd2 <= 0; rust_c <= 0; lang_stil <= 0; wissels <= 0; m_bezig <= 0; m_wacht <= 0; m_woord <= 0; end
     end
     reg         open;                                        // de Voodoo is met een leesactie bezig; elk antwoord van nu af is daarvan
     // Schrijven naar deze drie gaat bij zSST niet door zijn rij; daarom staan de waarden hier meteen klaar. fbiInit1 en 2 geven de plaats van de beelden.
     reg  [3:0]  tegels;
+    reg         tegel16;                                     // Voodoo 2: fbiInit1 bit 24, zestien tegels erbij
     reg  [8:0]  maat;
     reg  [9:0]  hb, vb;
-    wire        reg_w = h_pop && v_we && v_addr[23:22] == 2'b00 && v_init;
+    wire        reg_w = h_pop && v_we && v_addr[23:22] == 2'b00 && v_init && !(V2 != 0 && v_addr[21]);
     always @(posedge v_clk) begin
         if (h_pop && !v_we) open <= 1;
         if (open && v_rsp) begin open <= 0; v_q <= v_rd; rt <= !rt; end
         if (reg_w) case (v_addr[9:2])
-            8'h85: if (v_be[0]) tegels <= v_wd[7:4];                                       // fbiInit1
+            8'h85: begin if (v_be[0]) tegels <= v_wd[7:4]; if (v_be[3]) tegel16 <= V2 != 0 && v_wd[24]; end                                 // fbiInit1
             8'h86: begin if (v_be[1]) maat[4:0] <= v_wd[15:11]; if (v_be[2]) maat[8:5] <= v_wd[19:16]; end   // fbiInit2
             8'h83: begin if (v_be[0]) hb[7:0] <= v_wd[7:0]; if (v_be[1]) hb[9:8] <= v_wd[9:8]; if (v_be[2]) vb[7:0] <= v_wd[23:16]; if (v_be[3]) vb[9:8] <= v_wd[25:24]; end  // videoDimensions
             default: ;
         endcase
-        if (!v_rst_n) begin open <= 0; rt <= 0; tegels <= 0; maat <= 0; hb <= 0; vb <= 0; end
+        if (!v_rst_n) begin open <= 0; rt <= 0; tegels <= 0; tegel16 <= 0; maat <= 0; hb <= 0; vb <= 0; end
     end
 
     // ------------------------------------------------------------ beeldstraal: BEELD klokken per beeld, LIJNEN lijnen, de laatste 45 zijn de terugslag
@@ -255,13 +283,14 @@ module voodoo_host #(parameter [4:0] SLOT = 5'd10, parameter ALLEEN = 0, paramet
     reg  [10:0] s_breed, s_hoog;
     reg         s_aan;
     reg  [57:0] vorig;
-    wire [57:0] nu = {v_kader, v_aan, tegels, maat, hb, vb, 23'd0};
+    wire        halve = V2 != 0 && v_halve;
+    wire [57:0] nu = {v_kader, v_aan, tegels, maat, hb, vb, tegel16, halve, 21'd0};
     always @(posedge v_clk) begin
         vorig <= nu; if (rust != 0) rust <= rust - 3'd1;
         if (nu != vorig || v_wissel) bezig <= 1;
         else if (bezig && rust == 0) begin
             bezig <= 0; rust <= 3'd7; zt <= !zt; s_aan <= v_aan; s_breed <= {1'b0, hb} + 11'd1; s_hoog <= {1'b0, vb};
-            s_stap <= {5'd0, tegels, 7'd0}; s_zicht <= BASIS + (v_kader ? {11'd0, maat, 12'd0} : 32'd0);
+            s_stap <= {4'd0, tegel16, tegels, halve, 6'd0}; s_zicht <= BASIS + (v_kader ? {11'd0, maat, 12'd0} : 32'd0);
         end
         if (!v_rst_n) begin zt <= 0; bezig <= 0; rust <= 0; vorig <= 0; s_aan <= 0; s_breed <= 0; s_hoog <= 0; s_stap <= 0; s_zicht <= BASIS; end
     end

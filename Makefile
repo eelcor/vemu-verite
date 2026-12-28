@@ -44,6 +44,7 @@ vrtbios-test:
 # De PCI-kant van een Voodoo ernaast (Icarus); met zSST en Verilator erbij: python3 tests/voodoo_test.py --zsst <map>
 voodoo-test:
 	python3 tests/voodoo_test.py
+	python3 tests/voodoo2_test.py
 
 # De Sound Blaster: testprogramma en pagina; met z86_pc en Verilator erbij: python3 tests/geluid_test.py --kaart <map>
 geluid-test:

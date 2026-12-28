@@ -58,10 +58,15 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
     assign b_rd = d_ack ? d_rd : v_rd;
     wire         k_v, k_pop, k_aan;                          // koppeling: uitvoer van de Vérité rechtstreeks naar de Voodoo
     wire [31:0]  k_d;
+`ifdef VOODOO2
+    localparam integer DAB = 24;                             // 16 MB: ook texturen voor de tweede eenheid
+`else
+    localparam integer DAB = 23;
+`endif
     generate if (VDX != 0) begin : vdx
         localparam integer LD = 20;
         reg          d_clk = 0; always begin wait (wakker || g_rst); #9.3 d_clk = !d_clk; end  // 54 MHz, los van de rest
-        reg  [63:0]  mem [0:1048575], q [0:LD-1];
+        reg  [63:0]  mem [0:(1 << DAB - 3) - 1], q [0:LD-1];
         reg  [LD-1:0] rv = 0;
         wire         m_req, m_we, aan;
         wire [31:0]  m_addr, zicht;
@@ -72,12 +77,12 @@ module tb_dos #(parameter [27:0] HZ = 28'd10_000_000, parameter integer SCHIJF_M
         voodoo #(.BEELD(200_000)) kaart (.clk(g_clk), .v_clk(d_clk), .rst(g_rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(d_mijn), .b_ack(d_ack), .b_rd(d_rd), .k_v(k_v), .k_d(k_d), .k_pop(k_pop), .k_aan(k_aan),
             .m_req(m_req), .m_we(m_we), .m_addr(m_addr), .m_be(m_be), .m_wdata(m_wd), .m_gnt(1'b1), .m_rv(rv[LD-1]), .m_rdata(q[LD-1]), .zicht(zicht), .stap_b(stap), .breed(breed), .hoog(hoog), .beeld_n(beeld_n), .aan(aan), .stop(1'b0), .onrust(), .straal_n());
         integer i, j; reg [1023:0] dn;
-        initial for (j = 0; j < 1048576; j = j + 1) mem[j] = 64'hF81F_F81F_F81F_F81F;
+        initial for (j = 0; j < 1 << DAB - 3; j = j + 1) mem[j] = 64'hF81F_F81F_F81F_F81F;
         initial #1 if ($value$plusargs("dmemin=%s", dn)) $readmemh(dn, mem);              // zijn geheugen vooraf vullen, bijvoorbeeld met texturen
         always @(posedge g_clk) begin
-            rv <= {rv[LD-2:0], m_req && !m_we}; q[0] <= mem[m_addr[22:3]];
+            rv <= {rv[LD-2:0], m_req && !m_we}; q[0] <= mem[m_addr[DAB-1:3]];
             for (i = 1; i < LD; i = i + 1) q[i] <= q[i-1];
-            if (m_req && m_we) for (i = 0; i < 8; i = i + 1) if (m_be[i]) mem[m_addr[22:3]][8*i +: 8] <= m_wd[8*i +: 8];
+            if (m_req && m_we) for (i = 0; i < 8; i = i + 1) if (m_be[i]) mem[m_addr[DAB-1:3]][8*i +: 8] <= m_wd[8*i +: 8];
         end
         always @(posedge schrijf_nu) if (stopt && $value$plusargs("dmem=%s", dn)) begin
             $writememh(dn, mem); $display("TOETS Voodoo zicht %0h stap %0d breed %0d hoog %0d wissels %0d aan %0d", zicht, stap, breed, hoog, beeld_n, aan);

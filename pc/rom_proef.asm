@@ -88,14 +88,16 @@ start:  cli
         call druk
         cli
         hlt
-zoek:   xor  bx, bx                     ; edx = apparaat:maker -> bx; maker 1163 zonder op het apparaat te letten
+zoek:   xor  bx, bx                     ; edx = apparaat:maker -> bx; makers 1163 en 121A zonder op het apparaat te letten
 .a:     xor  di, di
         call lees
         cmp  eax, edx
         je   .b
         cmp  dx, 0x1163
+        je   .m
+        cmp  dx, 0x121A
         jne  .c
-        cmp  ax, dx
+.m:        cmp  ax, dx
         je   .b
 .c:     add  bx, 8
         cmp  bx, 0x100

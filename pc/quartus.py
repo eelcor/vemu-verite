@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Zet een Quartus-project klaar voor de 1768 met de z86, de Vérité, DDR4 en de demo in de ROM.
 
-Gebruik: python3 pc/quartus.py <map z86> <uitvoermap> [<map z86_pc> [vrt] [vol] [klok=MHz] [voodoo=<map zSST>] [geluid]]
+Gebruik: python3 pc/quartus.py <map z86> <uitvoermap> [<map z86_pc> [vrt] [vol] [klok=MHz] [voodoo=<map zSST>] [voodoo2] [geluid]]
 `vol` neemt de volledige z86 in plaats van de kleine. `klok=80` geeft de DOS-pc een eigen klok uit een PLL (eerst pc_pll.py draaien) in plaats van 50 MHz.
 Met `vrt` erachter hangt de Vérité als PCI-kaart aan de DOS-pc (macro VRTPCI). Met de map van z86_pc erbij wordt het de DOS-pc (pc_dos.sv) naast de Vérité, in plaats van de kleine pc.
 Met `voodoo=` (samen met `vrt`) komt er een Voodoo 1 naast (macro VOODOO); de bron van zSST is Apache-2.0 en wordt niet meegeleverd.
+Met `voodoo2` erbij is dat een Voodoo 2 (macro VOODOO2): zelf driehoeken opzetten, twee textuureenheden en 12 MB. Zie ronde 57.
 Met `geluid` krijgt de DOS-pc een Sound Blaster 16 (macro GELUID); de bron daarvan zit in z86_pc.
 Eerst `make microcode-rtl` in de map van z86; vereist yasm
 Daarna in de uitvoermap, op een machine met Quartus Pro: ip/emif maken met ddr4_ip.py, en verite_1768 synthetiseren.
@@ -17,8 +18,9 @@ import pc_demo
 from z86_herstel import herstel
 bron, uit = sys.argv[1:3]; chipset = sys.argv[3] if len(sys.argv) > 3 else None; opties = sys.argv[4:]; vrt = "vrt" in opties; vol = "vol" in opties; klok = next((o[5:] for o in opties if o.startswith("klok=")), None);
 voodoo = next((o[7:] for o in opties if o.startswith("voodoo=")), None)
-geluid = "geluid" in opties
-assert all(o in ("vrt", "vol", "geluid") or o.startswith(("klok=", "voodoo=")) for o in opties) and (vrt or not voodoo); os.makedirs(uit)                      # moet nieuw zijn
+geluid = "geluid" in opties; voodoo2 = "voodoo2" in opties
+if voodoo2: os.environ["VOODOO2"] = "1"                      # voor zsst_herstel.py
+assert all(o in ("vrt", "vol", "geluid", "voodoo2") or o.startswith(("klok=", "voodoo=")) for o in opties) and (vrt or not voodoo) and (voodoo or not voodoo2); os.makedirs(uit)                      # moet nieuw zijn
 VERTAAL = {"distributed": "MLAB, no_rw_check", "block": "M20K", "ultra": "M20K"}; namen = []
 os.makedirs(f"{uit}/z86")
 for r in [r for r in open(f"{bron}/rtl/files.f").read().split() if r.endswith(".sv")]:
@@ -28,7 +30,7 @@ for r in [r for r in open(f"{bron}/rtl/files.f").read().split() if r.endswith(".
 for f in glob.glob(f"{bron}/.build/microcode-rtl/*.mem"): shutil.copy(f, uit)
 os.makedirs(f"{uit}/rtl"); os.makedirs(f"{uit}/pc")
 for f in glob.glob(f"{R}/rtl/*.sv"): shutil.copy(f, f"{uit}/rtl")
-EIGEN = ("ide_schijf.sv", "toetsenbord.sv", "vga.sv", "pc_dos.sv") + (("vrt_host.sv",) if vrt else ()) + (("klokkies.sv",) if klok else ()) + (("voodoo_host.sv", "voodoo.sv") if voodoo else ()) + (("geluid.sv",) if geluid else ()) if chipset else ("pc_klein.sv", "vrt_host.sv")
+EIGEN = ("ide_schijf.sv", "toetsenbord.sv", "vga.sv", "pc_dos.sv") + (("vrt_host.sv",) if vrt else ()) + (("klokkies.sv",) if klok else ()) + (("voodoo_host.sv", "voodoo.sv") if voodoo else ()) + (("voodoo2_voor.sv",) if voodoo2 else ()) + (("geluid.sv",) if geluid else ()) if chipset else ("pc_klein.sv", "vrt_host.sv")
 for f in EIGEN + ("pc.sdc",): shutil.copy(f"{R}/pc/{f}", f"{uit}/pc")
 shutil.copy(f"{R}/pc/draai.sh", uit); os.chmod(f"{uit}/draai.sh", 0o755)
 for f in glob.glob(f"{R}/fpga1768/*.*"):
@@ -43,7 +45,7 @@ if geluid:
     namen += ["z86/" + n for n in bronnen(chipset, f"{uit}/z86", True)]
 b = pc_demo.rom(); open(f"{uit}/demo.hex", "w").write("".join(b[k:k + 16][::-1].hex() + "\n" for k in range(0, len(b), 16)))
 q = ["", "source ddr4.qsf", "set_global_assignment -name SDC_FILE pc/pc.sdc", "set_global_assignment -name VERILOG_NON_CONSTANT_LOOP_LIMIT 100000", "set_global_assignment -name VERILOG_CONSTANT_LOOP_LIMIT 100000"]
-q += ['set_global_assignment -name VERILOG_MACRO "%s"' % (m if "=" in m else m + "=1") for m in (("DOS",) + (("VRTPCI",) if vrt else ()) + (("VOODOO",) if voodoo else ()) + (("GELUID",) if geluid else ()) if chipset else ("PC",)) + ("Z86_HARDWARE", "Z86_L2", "Z86_HW_PATH") + (() if vol else ("Z86_PROFILE_LITE",)) + ((f"PCKLOK={round(float(klok) * 1e6)}",) if klok else ())]
+q += ['set_global_assignment -name VERILOG_MACRO "%s"' % (m if "=" in m else m + "=1") for m in (("DOS",) + (("VRTPCI",) if vrt else ()) + (("VOODOO",) if voodoo else ()) + (("VOODOO2",) if voodoo2 else ()) + (("GELUID",) if geluid else ()) if chipset else ("PC",)) + ("Z86_HARDWARE", "Z86_L2", "Z86_HW_PATH") + (() if vol else ("Z86_PROFILE_LITE",)) + ((f"PCKLOK={round(float(klok) * 1e6)}",) if klok else ())]
 # de pin van de klok heeft geen eigen weg naar een PLL, dus hij gaat via het globale kloknet
 if klok: q += ["set_global_assignment -name QIP_FILE ip/pc_pll/pc_pll.qip", 'set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to clk_u59', 'set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to "kiesklok|uit"']; open(f"{uit}/pc/pc.sdc", "w").write("# eigen klok van de DOS-pc, los van die van de chip\nderive_pll_clocks\nset_clock_groups -asynchronous -group [get_clocks {pcklok|*outclk*}]\n# alleen de langzaamste klok wordt getoetst; de drie snellere zijn een keuze op eigen risico\nset sneller [get_clocks {pcklok|*outclk1 pcklok|*outclk2 pcklok|*outclk3}]\nset_false_path -from $sneller\nset_false_path -to $sneller\n")
 if voodoo:

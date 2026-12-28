@@ -47,6 +47,7 @@ def bronnen(bron, uit, tabel):
         if tabel: t = met_tabel(r, t)
         n = r.replace("/", "_"); open(f"{uit}/{n}", "w").write(t); namen.append(n)
     shutil.copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pc/voodoo_lod.sv"), uit); namen.append("voodoo_lod.sv")     # het textuurniveau, zie pc/zsst_herstel.py
+    if zsst_herstel.TWEE: shutil.copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pc/voodoo2_tmus.sv"), uit); namen.append("voodoo2_tmus.sv")
     print("geheugenaanwijzingen vertaald:", teller); return namen
 def proef():
     bron, uit = sys.argv[1:3]; periode = float(sys.argv[3]) if len(sys.argv) > 3 else 10.0; tabel = "tabel" in sys.argv[4:]

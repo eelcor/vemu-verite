@@ -21,7 +21,7 @@ het beeld, het geluid reist mee, en een webpagina op een laptop of tablet laat h
 | | |
 |---|---|
 | ![vQuake](docs/schermen/vquake_verite.jpg) | **vQuake op de Vérité.** De Quake-versie voor kaarten van Rendition, met Renditions eigen microcode op onze nagebouwde kern. |
-| ![GLQuake](docs/schermen/glquake_e1m1.jpg) | **GLQuake op de Voodoo 1.** QDOS met de echte Glide-bibliotheek. De Voodoo zelf is [zSST](https://github.com/nand2mario/zSST); wij hebben hem aangesloten en er vier fouten in hersteld. |
+| ![GLQuake](docs/schermen/glquake_e1m1.jpg) | **GLQuake op de Voodoo 1.** QDOS met de echte Glide-bibliotheek. De Voodoo zelf is [zSST](https://github.com/nand2mario/zSST); wij hebben hem aangesloten en er vijf fouten in hersteld. In simulatie is er ook een Voodoo 2 van te maken (zie [pc/README.md](pc/README.md)). |
 | ![FreeDOS](docs/schermen/freedos.jpg) | **FreeDOS** op de z86-processor, met een schijf die in het DDR4 van de kaart staat. |
 | ![landschap](docs/demo_landschap.png) | **Eigen microcode:** een vlucht over een landschap met textuur, mist, spiegelend water, slagschaduwen, dag en nacht, uitgerekend op de RISC-kern van de Vérité. |
 | ![Quake op RISC-V](docs/schermen/quake_riscv.png) | **Quake zonder pc** (alleen in simulatie): een kleine RISC-V rekent, de Vérité tekent. Zie [docs/RISCV.md](docs/RISCV.md). |
@@ -82,7 +82,7 @@ Drivers, BIOS'en, spellen en kant-en-klare FPGA-bestanden zitten er niet bij. Wa
 |---|---|
 | [docs/UITLEG.md](docs/UITLEG.md) | het hele ontwerp in gewone taal: begin hier |
 | [docs/EMULATOR.md](docs/EMULATOR.md) | de emulator `vemu`, de assembler, de demo's en eigen microcode |
-| [SPEC_NOTES.md](SPEC_NOTES.md) | alle technische bevindingen in 53 rondes: wat uit de specificatie komt, wat gemeten is en wat is aangenomen |
+| [SPEC_NOTES.md](SPEC_NOTES.md) | alle technische bevindingen in 57 rondes: wat uit de specificatie komt, wat gemeten is en wat is aangenomen |
 | [rtl/README.md](rtl/README.md) | de chip in SystemVerilog en hoe hij met de emulator wordt vergeleken |
 | [pc/README.md](pc/README.md) | de DOS-pc: VGA, schijf, toetsenbord, Voodoo, geluid, en het bouwen in simulatie |
 | [fpga1768/README.md](fpga1768/README.md) | het bordontwerp: DDR4, JTAG, JPEG-encoder, synthese |

@@ -105,7 +105,7 @@ module tb_1768dos;
     always @(posedge bord.vd_clk) if (jaag && bord.vdx.chip.video_control.swaps_pending == 0) begin bord.vdx.chip.video_control.swap_fifo[bord.vdx.chip.video_control.swap_head] <= 9'd1; bord.vdx.chip.video_control.swaps_pending <= 1; end
     reg        dk = 0, eb = 0;
     always @(posedge clk) begin
-        if (bord.vd_req && bord.vd_gnt && bord.vd_we) for (int q = 0; q < 8; q++) if (bord.vd_be[q]) dkader[bord.vd_addr[22:3]][8 * q +: 8] <= bord.vd_wdata[8 * q +: 8];
+        if (bord.vd_req && bord.vd_gnt && bord.vd_we && bord.vd_addr[31:23] == 9'h003) for (int q = 0; q < 8; q++) if (bord.vd_be[q]) dkader[bord.vd_addr[22:3]][8 * q +: 8] <= bord.vd_wdata[8 * q +: 8];
         dk <= bord.vdx.kader[0]; eb <= bord.e_bezig; if (eb && bord.e_bezig && dk != bord.vdx.kader[0]) n_wissel <= n_wissel + 1;
         if (dk != bord.vdx.kader[0]) n_alle <= n_alle + 1; if (bord.e_start && bord.zicht != (bord.vdx.kader[0] ? 32'h0189_6000 : 32'h0180_0000)) n_plek <= n_plek + 1;
         if (bord.e_wil && !bord.e_start && !bord.e_uit) n_uitstel <= n_uitstel + 1;

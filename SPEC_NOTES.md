@@ -1410,3 +1410,21 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 - **Registers teruglezen**: `-toestand` zet bij het afsluiten de 40 registers van de Pixel Engine in `GLV.TXT`. De vastgehouden kern leest ze van 0xFFE00800 `[S]` tabel 10.
 - **QEMU**: het apparaat `verite` begint nu met willekeurig geheugen en willekeurige registers, zoals een echte kaart (`rommel=0` zet dat uit). De oude versie geeft daarmee ook in QEMU een onbruikbaar beeld.
 - Toetsen: `tests/glqv_test.py` (18): ook met 120 texturen op een kaart van 4 en 16 MB, waarbij elke driehoek zijn eigen textuur moet vinden.
+
+## Ronde 57: van Voodoo 1 naar Voodoo 2
+
+28 december 2026. Op verzoek van de eigenaar, in drie stappen: driehoeken opzetten in de chip, een tweede textuureenheid, en zich melden als Voodoo 2. Keuze bij het bouwen (`voodoo2`, `VOODOO2=1`); zonder die keuze blijft het een Voodoo 1.
+Alles hieronder is getoetst in simulatie, nog niet op de kaart. `[B]` = zo staat het in de Glide-bron of in MAME; een echte Voodoo 2 om op te meten is er niet.
+
+- **`pc/voodoo2_voor.sv`** staat voor zSST. Hij pakt de CMDFIFO uit (pakketten 0 tot en met 5), rekent van drie hoekpunten de beginwaarden en hellingen uit (hooguit ongeveer 130 klokken per driehoek) en geeft daarna gewone Voodoo 1-opdrachten door.
+  Een echte kaart legt de CMDFIFO in zijn eigen geheugen; hier gaan de woorden in volgorde van schrijven meteen door `[A]`: dat werkt zolang de processor op volgorde schrijft, en dat doet Glide.
+- **`pc/voodoo2_tmus.sv`** zet twee textuureenheden achter elkaar in de plaats van één: TMU1 eerst, TMU0 mengt met wat eruit komt `[B]`. Elk heeft 4 MB eigen geheugen. Gebruikt TMU0 de uitkomst niet, dan slaan we TMU1 over.
+- **Melden**: PCI-nummer 121A:0002, initEnable met revisie, registers fbiInit5 tot en met 7, cmdFifo* en hvRetrace. hvRetrace heeft ook een horizontale plaats nodig, anders blijft Glide hangen bij het zoeken naar een beeldscherm `[M]`; de schaal daarvan is `[A]`. fbiInit6 bit 12 = beeldscherm aangesloten `[B]`.
+- **Nog niet gemaakt** `[A]`: vullen met de blit-registers en pakket 5 naar ruimte 0 worden genegeerd. Glide gebruikte ze in onze proeven niet.
+- **Fout in zSST, ook op de Voodoo 1** `[M]`: kwam een rechtstreekse registerschrijfactie op dezelfde klok als een aflevering uit de rij, dan ging die laatste verloren. Hersteld in `pc/zsst_herstel.py`. In `verite_1768_dos18.rbf` zit de fout nog.
+- **De RTL zelf in QEMU**: `pc/qemu/voodoo_pci.c` hangt het Verilator-model als PCI-kaart in QEMU (`tools/voodoo_qemu.py`, ongeveer 1,3 miljoen klokken per seconde). Daarmee herkent de echte Glide 3 van 3dfx de kaart als Voodoo 2, zet hij de CMDFIFO aan,
+  en speelt GLQuake (QDOS) de demo, met Mesa en met Sage als OpenGL-laag `[M]`. Met `EEN=1` is het de Voodoo 1: de balk onderin heeft dan dezelfde helderheid (9,4 / 6,9 / 0,1 tegen 9,5 / 6,7 / 0,1).
+- **Twee texturen tegelijk** `[M]`: alleen getoetst met onze eigen proefscène (0 van de 248.521 zekere punten anders dan het rekenmodel). GLQuake doet het met de OpenGL-lagen van QDOS niet: standaard tekent hij in twee doorgangen; met `-mtex` stopt Sage met
+  `glBindTexture: GL_INVALID_ENUM`, en Mesa rekent dan alles zelf uit en schrijft losse punten (geen enkele driehoek, ook niet met `-lm_4` of `-lm_a`). Van de tweede eenheid heeft GLQuake dus pas iets aan een andere OpenGL-laag.
+- **De hele pc** met de z86 (`pc/bouw_dos.sh` met `VOODOO2=1`): `pc/voodoo_demo.asm` tekent het proefbeeld van de Voodoo 1 ook op de Voodoo 2, 0 van de 288.746 zekere punten anders `[M]`; `pc/rom_proef.asm` slaagt.
+- Toetsen: `make voodoo-test` draait ook `tests/voodoo2_test.py`; met `--zsst <map>` de hele kaart, met de chip op 52 en 94 MHz.
