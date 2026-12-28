@@ -41,7 +41,9 @@ Gemeten op de kaart met `timedemo demo1` (969 beelden). *Stand 0* is de klok van
 | GLQuake op de Voodoo, zonder geluid | 640x480 | – | 16,9 |
 | GLQuake op de Voodoo, met geluid | 640x480 | – | 16,6 |
 
-De processor is meestal de rem, niet de videokaart. Hoe dat is uitgezocht en wat er aan te doen was, staat in het [logboek van vQuake](docs/LOGBOEK_VQUAKE.md):
+**En toen?** vQuake loopt hiermee ongeveer als op een Vérité V1000 met een AMD K5 PR166. Een echte Voodoo 1 haalde in GLQuake 27 tot 34 beelden per seconde. De [vergelijking met echte kaarten](docs/VERGELIJKING.md) gebruikt onder meer metingen uit 1997 en 1998 van Bjorn3D.
+
+Bij vQuake is de processor meestal de rem, niet de videokaart; bij GLQuake is het de Voodoo zelf. Hoe dat is uitgezocht en wat er aan te doen was, staat in het [logboek van vQuake](docs/LOGBOEK_VQUAKE.md):
 van 10,1 naar 24,8 beelden per seconde op 320x200.
 
 ## Hoe zit het in elkaar?
@@ -81,6 +83,7 @@ Drivers, BIOS'en, spellen en kant-en-klare FPGA-bestanden zitten er niet bij. Wa
 | [fpga1768/README.md](fpga1768/README.md) | het bordontwerp: DDR4, JTAG, JPEG-encoder, synthese |
 | [docs/DOS_PLAN.md](docs/DOS_PLAN.md) en [docs/PC_PLAN.md](docs/PC_PLAN.md) | de plannen, met uitkomsten per stap; Windows 95 is nog een doel |
 | [docs/LOGBOEK_VQUAKE.md](docs/LOGBOEK_VQUAKE.md) | hoe vQuake aan de praat kwam, inclusief een fout in de processor |
+| [docs/VERGELIJKING.md](docs/VERGELIJKING.md) | onze snelheid naast die van echte kaarten, met bronnen |
 | [docs/DERDEN.md](docs/DERDEN.md) | bronnen, licenties van anderen en wat niet is meegeleverd |
 
 In de documenten staat achter elke bewering waar die vandaan komt: `[S]` specificatie, `[M]` zelf gemeten, `[B]` uit een andere bron, `[A]` aanname.
@@ -96,4 +99,6 @@ In de documenten staat achter elke bewering waar die vandaan komt: `[S]` specifi
 
 Dit project is gemaakt samen met Claude, een AI-assistent van Anthropic: die schreef het grootste deel van de code en de teksten, in opdracht van en getoetst op de hardware van de eigenaar.
 
-Voor de eigen code is nog geen licentie gekozen. Dit is een hobbyproject zonder band met Rendition, 3dfx, id Software, Creative, Microsoft of Intel. Quake en de afgebeelde spelbeelden zijn van id Software; merknamen zijn van hun eigenaren.
+De eigen code en teksten vallen onder [Apache 2.0](LICENSE); alleen `pc/qemu/verite_pci.c` is GPL-2.0-or-later. Copyright 2026 eelcor.
+
+Dit is een hobbyproject zonder band met Rendition, 3dfx, id Software, Creative, Microsoft of Intel. Quake en de afgebeelde spelbeelden zijn van id Software; merknamen zijn van hun eigenaren.

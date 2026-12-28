@@ -35,4 +35,7 @@ Ook de FPGA-bestanden (`.rbf`) zitten er niet bij: daar zit werk van anderen in,
 
 ## Licenties in deze map
 
-`pc/qemu/verite_pci.c` is GPL-2.0-or-later, omdat het deel wordt van QEMU. Voor de rest van de eigen code is nog geen licentie gekozen.
+`pc/qemu/verite_pci.c` is GPL-2.0-or-later, omdat het deel wordt van QEMU. De rest van de eigen code en teksten valt onder
+[Apache 2.0](../LICENSE). Apache 2.0 en GPL versie 2 gaan niet samen in één verspreid programma: bouw de QEMU met de Vérité-kaart dus voor eigen gebruik en geef dat programma niet door.
+
+De spelbeelden in `docs/schermen/` tonen werk van id Software en vallen niet onder deze licentie.
