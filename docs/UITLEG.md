@@ -26,15 +26,7 @@ Dat maakt de chip interessant om na te bouwen. Klopt de processor en kloppen de 
 
 ## 2. De aanpak: eerst nadoen, dan nabouwen
 
-```mermaid
-flowchart LR
-  SPEC["specificatie<br/>van Rendition"] --> VEMU["vemu<br/>emulator in C"]
-  UC["originele microcode<br/>(eigen exemplaar)"] --> VEMU
-  VEMU -- "vergelijken per<br/>instructie en byte" --> RTL["RTL in<br/>SystemVerilog"]
-  RTL --> SIM["hele pc<br/>in simulatie"]
-  SIM --> KAART["FPGA-kaart"]
-  VEMU -- "dezelfde beelden?" --> KAART
-```
+![Schema: van specificatie via emulator en RTL naar de kaart](schema_aanpak.svg)
 
 - **De emulator [`vemu`](EMULATOR.md)** legt vast wat elke instructie doet. In C is dat snel te schrijven en te veranderen. De beide microcodebestanden uit de NT-driver
   worden volledig gedecodeerd en tekenen er 2D- en 3D-beelden mee.
@@ -48,22 +40,7 @@ flowchart LR
 
 ## 3. De chip van binnen
 
-```mermaid
-flowchart TB
-  PC["pc: PCI-bus"] --> FIFO["invoer-FIFO<br/>32 woorden"]
-  FIFO --> RISC["RISC-kern<br/>microcode"]
-  RISC --> FILL["Fill Engine<br/>vlakken vullen"]
-  RISC --> TRI["driehoeksengine<br/>welke punten?"]
-  RISC --> PIX["Pixel Engine<br/>blokken kopiëren"]
-  TRI --> KLEUR["kleurpijplijn<br/>textuur, Z, mist, mengen"]
-  RISC --> CACHE["caches"]
-  FILL --> VERD["verdeler"]
-  PIX --> VERD
-  KLEUR --> VERD
-  CACHE --> VERD
-  VERD --> MEM[("beeldgeheugen")]
-  MEM --> CRTC["CRTC<br/>beelduitvoer"]
-```
+![Schema: de blokken in de Vérité](schema_chip.svg)
 
 Zo komt een driehoek op het scherm:
 

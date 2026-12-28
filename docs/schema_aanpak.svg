@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 230" width="980" height="230" font-family="Helvetica,Arial,sans-serif" role="img"><title>Van specificatie naar kaart</title>
+<defs><marker id="p" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#475569"/></marker></defs>
+<rect width="980" height="230" rx="10" fill="#fff"/>
+<path d="M190 57L220 57L220 105L250 105" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#p)"/>
+<path d="M190 167L220 167L220 125L250 125" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#p)"/>
+<path d="M380 115L500 115" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#p)" marker-start="url(#p)"/>
+<text x="440" y="78" font-size="12" text-anchor="middle" fill="#475569">elke instructie</text>
+<path d="M630 115L690 115" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#p)"/>
+<path d="M810 115L860 115" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#p)"/>
+<path d="M315 145L315 205L910 205L910 145" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#p)" marker-start="url(#p)"/>
+<text x="610" y="198" font-size="12" text-anchor="middle" fill="#475569">dezelfde beelden?</text>
+<rect x="20" y="30" width="170" height="55" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="105.0" y="54.5" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="bold">specificatie</text>
+<text x="105.0" y="70.5" font-size="12" text-anchor="middle" fill="#0f172a">van Rendition</text>
+<rect x="20" y="140" width="170" height="55" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="105.0" y="164.5" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="bold">originele microcode</text>
+<text x="105.0" y="180.5" font-size="12" text-anchor="middle" fill="#0f172a">eigen exemplaar</text>
+<rect x="250" y="85" width="130" height="60" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="315.0" y="112.0" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="bold">vemu</text>
+<text x="315.0" y="128.0" font-size="12" text-anchor="middle" fill="#0f172a">emulator in C</text>
+<rect x="500" y="85" width="130" height="60" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="565.0" y="112.0" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="bold">RTL</text>
+<text x="565.0" y="128.0" font-size="12" text-anchor="middle" fill="#0f172a">SystemVerilog</text>
+<rect x="690" y="85" width="120" height="60" rx="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="750.0" y="112.0" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="bold">simulatie</text>
+<text x="750.0" y="128.0" font-size="12" text-anchor="middle" fill="#0f172a">de hele pc</text>
+<rect x="860" y="85" width="100" height="60" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+<text x="910.0" y="112.0" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="bold">kaart</text>
+<text x="910.0" y="128.0" font-size="12" text-anchor="middle" fill="#0f172a">FPGA</text>
+</svg>

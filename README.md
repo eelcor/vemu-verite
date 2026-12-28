@@ -46,26 +46,7 @@ van 10,1 naar 24,8 beelden per seconde op 320x200.
 
 ## Hoe zit het in elkaar?
 
-```mermaid
-flowchart LR
-  subgraph FPGA["Arria 10 op de Catapult 1768"]
-    CPU["z86<br/>processor"] --> BRUG["pc_dos.sv<br/>geheugen, poorten, PCI"]
-    BRUG --> VGA["VGA"]
-    BRUG --> VRT["Vérité<br/>RISC-kern, engines"]
-    BRUG --> VDX["Voodoo 1<br/>zSST"]
-    BRUG --> SB["Sound Blaster 16<br/>OPL3"]
-    VGA --> D1[("DDR4<br/>kanaal 1")]
-    VRT --> D1
-    VDX --> D1
-    BRUG --> D2[("DDR4<br/>kanaal 2:<br/>geheugen en schijf")]
-    SB --> D2
-    D1 --> JPEG["JPEG-encoder"]
-    JPEG --> JTAG["JTAG-brug"]
-    D2 --> JTAG
-  end
-  JTAG <--> HOST["vrtjtag + dos1768.py"]
-  HOST <--> WEB["browser:<br/>beeld, geluid, toetsen"]
-```
+![Schema: de pc op de FPGA en de weg naar de browser](docs/schema_pc.svg)
 
 Lees verder in **[docs/UITLEG.md](docs/UITLEG.md)**: wat elk blok doet, hoe een driehoek op het scherm komt, hoe het beeld door een dunne kabel past en hoe
 alles wordt getoetst.
