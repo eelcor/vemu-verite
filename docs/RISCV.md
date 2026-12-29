@@ -175,4 +175,4 @@ python3 riscv/bouw.py bord v2                                                   
 python3 tools/rv1768.py toets2 --vrtjtag vrtjtag                                    # proef: muren door de processor en door de Vérité
 python3 tools/rv1768.py start --voodoo --opdracht "-width 640 -verite" --vrtjtag vrtjtag
 ```
-Zie ronde 63 in [SPEC_NOTES.md](../SPEC_NOTES.md).
+Op de kaart: 25,5 beelden per seconde op 640x480 en 30,6 op 512x384, met en zonder de Vérité even snel op 640x480; de Voodoo 2 is de rem. Zie ronde 63 in [SPEC_NOTES.md](../SPEC_NOTES.md).

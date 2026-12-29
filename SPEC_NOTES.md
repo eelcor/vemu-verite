@@ -1595,6 +1595,20 @@ Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep
   Tijdens het stappen met StepRISC haalt de kern al vooruit op, op ons bord vanaf 0x100. Daarna stond het programma wel goed in het geheugen, maar kwam uit de cache wat er eerst stond `[M]`. De Vérité stuurde toen onzin, die als pakketten in de rij van de Voodoo belandde, en die liep vast.
   vemu heeft geen instructiecache en zag dit dus niet; het hele bord in simulatie wel. De meting met `-verite` in ronde 61 is met de oude volgorde gedaan; de fout kan daar verborgen zijn gebleven doordat het geheugen het programma nog van een eerdere start had `[A]`.
 - **Hele bord in simulatie op 120 MHz** `[M]` (`riscv/proef_v2.c`): 18 zichtbare muren met twee texturen, omgerekend door de processor en daarna door de Vérité. Van de 49.152 vergeleken punten verschillen er 652, hooguit twee kleurstappen.
-- **Synthese** `[M]`: timing gehaald bij de eerste poging, krapste punt +0,308 ns (DDR4). De RISC-V loopt op 120 MHz met +1,212 ns over (hoogste klok 140 MHz bij 100 graden), de Vérité haalt 107 MHz en de Voodoo 62 MHz op zijn klok van 50. Het ontwerp is 77.556 ALM's (18% van de chip), 738 geheugenblokken (27%) en 220 DSP's (14%). Nog niet op de kaart geladen.
+- **Synthese** `[M]`: timing gehaald bij de eerste poging, krapste punt +0,308 ns (DDR4). De RISC-V loopt op 120 MHz met +1,212 ns over (hoogste klok 140 MHz bij 100 graden), de Vérité haalt 107 MHz en de Voodoo 62 MHz op zijn klok van 50. Het ontwerp is 77.556 ALM's (18% van de chip), 738 geheugenblokken (27%) en 220 DSP's (14%).
 - **Meekijken** in `fpga1768/tb_1768rv.sv`: `+vdin=` (wat de Voodoo krijgt), `+vrtin=` (registers van de Vérité), `+vpc=` (eerste instructies van de Vérité), `+spion` (elke milliseconde de stand).
 - Toetsen: `tests/rv_test.py --maak2` en `--bord2`, en `tools/rv1768.py toets2` voor op de kaart.
+- **Op de kaart** `[M]` (`verite_1768_rv2.rbf`, 120 MHz, met geluid, `timedemo demo1`, 969 beelden). Het proefprogramma slaagt en geeft dezelfde beeldsom als in de simulatie. De eerste start gaf 1.614 pariteitsfouten in kanaal 1, de tweede 0; dat past weer bij onbeschreven geheugen `[A]`.
+  Gewoon 640x480 is twee keer gemeten, de rest een keer. Links de DOS-pc van ronde 61, met dezelfde tekenlaag:
+
+| beelden per seconde | DOS-pc | DOS-pc met Vérité | RISC-V | RISC-V met Vérité |
+|---|---|---|---|---|
+| 640x480 | 24,6 | 24,7 | **25,5** | 25,5 |
+| 640x480, zonder wachten op de terugslag | 30,7 | 30,7 | **31,5** | 31,5 |
+| klein venster (`viewsize 30`), zonder wachten op de terugslag | 40,1 | 40,0 | **41,0** | 41,0 |
+| 512x384 | niet gemeten | niet gemeten | **30,6** | niet gemeten |
+
+- **De Voodoo is de rem.** Op 640x480 wacht de processor 21,3 van de 39,2 ms op de beeldwissel, en ook zonder de terugslag nog 14,3 van de 31,8 ms. Een snellere processor helpt daar bijna niet; een snellere Voodoo wel.
+- De processor zelf is nog 17,9 ms per beeld bezig (DOS-pc: ongeveer 21). Dat is minder winst dan verwacht; waar die tijd heen gaat is nog niet uitgezocht.
+- **De Vérité** rekent 210 muren per beeld om, maar het scheelt niets: 2,9 ms voor de muren met, 2,8 ms zonder. Net als in ronde 61 eet het heen en weer brengen van de woorden de winst op.
+- Beeld, geluid, menu, nieuw spel en lopen werken via de livepagina.
