@@ -53,6 +53,9 @@ typedef union { float f; int32_t i; uint32_t u; } getal;
 /* ---- de opdrachtenrij: een kring. De chip meldt tot waar hij gelezen heeft; aan het eind springt een pakket van soort 0 terug naar het begin */
 #if defined(__i386__) && !defined(V2_PROEF)
 static inline uint64_t klokslag(void) { uint64_t k; __asm__ volatile("rdtsc" : "=A"(k)); return k; }       /* alleen om te meten; een Pentium of beter */
+#elif defined(__riscv)
+uint64_t bord_klok(void);
+#define klokslag bord_klok
 #else
 static uint64_t klokslag(void) { return 0; }
 #endif

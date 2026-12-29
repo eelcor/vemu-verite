@@ -8,7 +8,12 @@ viddef_t vid; unsigned short d_8to16table[256]; unsigned d_8to24table[256]; unsi
 int texture_mode = GL_LINEAR, texture_extension_number = 1; float gldepthmin, gldepthmax; cvar_t gl_ztrick = {"gl_ztrick", "0"};
 const char *gl_vendor = "vemu", *gl_renderer = "Voodoo 2", *gl_version = "1.1", *gl_extensions = "GL_SGIS_multitexture";
 qboolean isPermedia = false, gl_mtexable = true, scr_skipupdate; glvert_t glv; static int stop; static v2_tel_t eerst; static unsigned long long klok0;
+#ifdef __riscv
+unsigned long long bord_klok(void);
+#define klok bord_klok
+#else
 static unsigned long long klok(void) { unsigned long long k; __asm__ volatile("rdtsc" : "=A"(k)); return k; }
+#endif
 void D_BeginDirectRect(int x, int y, byte *b, int w, int h) {}
 void D_EndDirectRect(int x, int y, int w, int h) {}
 qboolean VID_Is8bit(void) { return false; }

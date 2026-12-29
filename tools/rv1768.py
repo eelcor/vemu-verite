@@ -4,7 +4,9 @@ Laadt zelf nooit een ontwerp op de kaart.
 
   rv1768.py start --vrtjtag fpga1768/host/linux/op_afstand.sh [--opdracht "-width 640 +map e1m1"]     GLQuake, met toetsen en geluid op http://localhost:8769
   rv1768.py toets --vrtjtag ..                                  draait riscv/proef_1768.c; vereist geen bestanden van derden
+  rv1768.py toets2 --vrtjtag ..                                 draait riscv/proef_v2.c: Voodoo 2 en Vérité samen; vereist een ontwerp met voodoo2=
   rv1768.py meet  --vrtjtag .. [--opdracht ..]                  timedemo demo1, en laat het logboek zien
+Met --voodoo tekent bij start en meet de Voodoo 2 (riscv/bouw.py bord v2; geen V2000GL.UC nodig); zet "-verite" in de opdracht om de Vérité de muren te laten omrekenen.
 Voor start en meet: riscv/bouw.py bord, pak0.pak (--pak) en V2000GL.UC (--uc), beide van uzelf en niet meegeleverd.
 Met --netwerk CODE is de pagina ook op andere apparaten op het eigen netwerk te openen, zoals bij dos1768.py.
 """
@@ -81,12 +83,14 @@ class Rv(D.Pc1768):
 
 def spel(a, regel):
     """Wat er voor GLQuake in het geheugen moet."""
-    if not os.path.exists(a.elf): raise SystemExit("eerst python3 riscv/bouw.py bord")
+    prog = a.elf or R + "/riscv/uit/%s/glquake.elf" % ("v2" if a.voodoo else "bord")
+    if not os.path.exists(prog): raise SystemExit("eerst python3 riscv/bouw.py bord" + " v2" * a.voodoo)
     uc = a.uc or next((p for p in (R + "/drv/V2000GL_snel.UC", R + "/drv/V2000GL.UC") if os.path.exists(p)), None)
-    if not uc or not os.path.exists(a.pak): raise SystemExit("er is een pak0.pak en een V2000GL.UC nodig, zie --pak en --uc")
+    if a.voodoo: uc = None
+    if not (uc or a.voodoo) or not os.path.exists(a.pak): raise SystemExit("er is een pak0.pak en een V2000GL.UC nodig, zie --pak en --uc")
     pak = [("id1/pak0.pak", open(a.pak, "rb").read())]; p1 = os.path.join(os.path.dirname(a.pak), "pak1.pak")
     if os.path.exists(p1): pak.append(("id1/pak1.pak", open(p1, "rb").read()))
-    return blokken(open(a.elf, "rb").read(), pak + [("V2000GL.UC", open(uc, "rb").read())], "glquake " + regel)
+    return blokken(open(prog, "rb").read(), pak + ([("V2000GL.UC", open(uc, "rb").read())] if uc else []), "glquake " + regel)
 
 
 def start(kaart, a, stop):
@@ -102,7 +106,7 @@ def start(kaart, a, stop):
             print(pc.log(), end="", flush=True); t = time.time()
         if weg: opdracht.get(); pc.uit(); time.sleep(.01); pc.begin(bl); pc.aan(); vers = True
         if time.time() - sinds >= 2: bps, telt, sinds = telt / (time.time() - sinds), 0, time.time()
-        if d and len(d) == 3: telt += 1; zet(mjpeg.jpeg(*d, q), 0, "RISC-V en Verite - %dx%d, %.0f beelden per seconde" % (d[1], d[2], bps), "j")
+        if d and len(d) == 3: telt += 1; zet(mjpeg.jpeg(*d, q), 0, "RISC-V en %s - %dx%d, %.0f beelden per seconde" % ("Verite" if not a.voodoo else "Voodoo 2, Verite rekent mee" if "-verite" in a.opdracht else "Voodoo 2", d[1], d[2], bps), "j")
         elif d: zet(*d, "RISC-V")
     while open_: pc.antwoord(); open_ -= 1
     print("\nDDR4: %s" % [kaart.ddr(i) for i in (1, 2)], flush=True)
@@ -124,17 +128,31 @@ def toets(kaart, a):
     print(("OK    " if ok and ok2 else "FOUT  ") + "de host leest 100 regels geluid"); goed &= D.beeldtoets(kaart); pc.uit(); d = [kaart.ddr(i) for i in (1, 2)]; print("DDR4:", d); return bool(goed) and not d[1]["pariteitsfouten"]
 
 
+def proef2():
+    import bouw
+    with tempfile.TemporaryDirectory() as t: return blokken(open(bouw.bouw_proef_v2(t), "rb").read(), [], "proef")
+
+
+def toets2(kaart, a):
+    pc, klaar, code, u = loop(kaart, a.stand, proef2(), 20); goed = klaar and code == 0 and "KLAAR" in u and u.count("OK    ") == 4
+    if not klaar: print("stand %016x %016x" % (kaart.st(8), kaart.st(9)))
+    q = mjpeg.kwant(80); kaart.kwant(q); pc.vraag(True); d = pc.antwoord()[1]; ok = bool(d) and len(d) == 3 and d[1:] == (512, 384); print(("OK    " if ok else "FOUT  ") + "beeld van 512x384 via de encoder")
+    if ok and a.foto: open(a.foto, "wb").write(mjpeg.jpeg(*d, q))
+    pc.uit(); d = [kaart.ddr(i) for i in (1, 2)]; print("DDR4:", d); return bool(goed and ok) and not d[1]["pariteitsfouten"]
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("wat", choices=("start", "toets", "meet")); ap.add_argument("--vrtjtag", required=True)
-    ap.add_argument("--opdracht", default="-width 640", help="opdrachtregel van GLQuake"); ap.add_argument("--elf", default=R + "/riscv/uit/bord/glquake.elf"); ap.add_argument("--pak", default=R + "/riscv/uit/pak0.pak"); ap.add_argument("--uc")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("wat", choices=("start", "toets", "toets2", "meet")); ap.add_argument("--voodoo", action="store_true", help="GLQuake op de Voodoo 2"); ap.add_argument("--vrtjtag", required=True)
+    ap.add_argument("--opdracht", default="-width 640", help="opdrachtregel van GLQuake"); ap.add_argument("--elf", help="ander programma"); ap.add_argument("--pak", default=R + "/riscv/uit/pak0.pak"); ap.add_argument("--uc")
     ap.add_argument("--stand", type=int, choices=range(4), default=0, help="klok: 0 = getoetst door Quartus, 1 tot 3 = 10/9, 10/8 en 10/7 keer zo snel, op eigen risico")
-    ap.add_argument("--poort", type=int, default=8769); ap.add_argument("--mhz", type=float, default=10); ap.add_argument("--netwerk", metavar="CODE"); ap.add_argument("--kwaliteit", type=int, default=80); a = ap.parse_args(); stop = threading.Event()
+    ap.add_argument("--poort", type=int, default=8769); ap.add_argument("--mhz", type=float, default=10); ap.add_argument("--netwerk", metavar="CODE"); ap.add_argument("--kwaliteit", type=int, default=80); ap.add_argument("--foto", help="toets2: het beeld als JPEG bewaren"); a = ap.parse_args(); stop = threading.Event()
     if a.wat == "start":
         for s in (signal.SIGTERM, signal.SIGINT): signal.signal(s, lambda *_: stop.set())
     from kaart1768 import Kaart
     kaart = Kaart(a.vrtjtag, a.mhz)
     try:
         if a.wat == "toets": sys.exit(not toets(kaart, a))
+        if a.wat == "toets2": sys.exit(not toets2(kaart, a))
         if a.wat == "meet": sys.exit(not loop(kaart, a.stand, spel(a, a.opdracht + " -stop +timedemo demo1"), 300)[1])
         start(kaart, a, stop)
     finally: kaart.dicht()

@@ -165,3 +165,14 @@ Het idee om de Vérité het rekenwerk te laten doen voor een Voodoo 1 is gebouwd
 
 De bron van Quake is van id Software en valt onder de GPL (versie 2 of later). De bestanden die erop aansluiten (`sys_rv.c`, `vid_rv.c`, `vid_gl_rv.c`) en `profiel.c` (hoort bij QEMU) zijn
 daarom ook GPL-2.0-or-later. De rest is eigen werk onder Apache 2.0. Een gebouwde `quake.elf` bevat beide; verspreiden kan dan alleen onder GPL versie 3, en zonder de spelbestanden.
+
+### Met een Voodoo 2 ernaast
+
+`pc/quartus_rv.py ... voodoo2=<map zSST>` zet er een Voodoo 2 bij (zSST, zelf op te halen). GLQuake tekent dan op de Voodoo 2 met onze eigen tekenlaag, en met `-verite` rekent de Vérité de muren om.
+
+```sh
+python3 riscv/bouw.py bord v2                                                       # riscv/uit/v2/glquake.elf
+python3 tools/rv1768.py toets2 --vrtjtag vrtjtag                                    # proef: muren door de processor en door de Vérité
+python3 tools/rv1768.py start --voodoo --opdracht "-width 640 -verite" --vrtjtag vrtjtag
+```
+Zie ronde 63 in [SPEC_NOTES.md](../SPEC_NOTES.md).

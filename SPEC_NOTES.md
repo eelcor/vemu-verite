@@ -1586,3 +1586,15 @@ Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep
   De eerste start na het laden gaf 11 pariteitsfouten in kanaal 1, de tweede 0. Dat past bij geheugen dat nog nooit beschreven is, zoals in ronde 57 `[A]`.
   Demo's, menu, een nieuw spel, lopen, geluid en opnieuw starten werken via de livepagina.
 - Toetsen: `make riscv-test` (met `tests/rv_test.py`); het hele bord met `pc/bouw_rv.sh` en `rv_test.py --bord`.
+
+## Ronde 63: de Voodoo 2 naast de RISC-V, met de Vérité als rekenhulp
+
+- **Bordontwerp**: `pc/quartus_rv.py ... voodoo2=<map zSST>` en `ZSST=<map>` voor `pc/bouw_rv.sh` zetten de Voodoo 2 van ronde 57 tot 59 naast de Vérité. Aan `fpga1768/verite_1768.sv` hoefde niets te veranderen.
+- **Software**: `riscv/bouw.py bord v2` bouwt GLQuake met de tekenlaag van ronde 61 (`pc/quake/gl_voodoo2.c`); `-verite` laat de Vérité de muren omrekenen. Er is geen microcode van Rendition voor nodig, alleen `microcode/muur.s`.
+- **Fout in de opstart van de Vérité hersteld** (`pc/quake/v2_dos.c`, dus ook in de DOS-versie met `-verite`): de instructiecache werd leeggemaakt voor het laden van `muur.s` in plaats van erna.
+  Tijdens het stappen met StepRISC haalt de kern al vooruit op, op ons bord vanaf 0x100. Daarna stond het programma wel goed in het geheugen, maar kwam uit de cache wat er eerst stond `[M]`. De Vérité stuurde toen onzin, die als pakketten in de rij van de Voodoo belandde, en die liep vast.
+  vemu heeft geen instructiecache en zag dit dus niet; het hele bord in simulatie wel. De meting met `-verite` in ronde 61 is met de oude volgorde gedaan; de fout kan daar verborgen zijn gebleven doordat het geheugen het programma nog van een eerdere start had `[A]`.
+- **Hele bord in simulatie op 120 MHz** `[M]` (`riscv/proef_v2.c`): 18 zichtbare muren met twee texturen, omgerekend door de processor en daarna door de Vérité. Van de 49.152 vergeleken punten verschillen er 652, hooguit twee kleurstappen.
+- **Synthese** `[M]`: timing gehaald bij de eerste poging, krapste punt +0,308 ns (DDR4). De RISC-V loopt op 120 MHz met +1,212 ns over (hoogste klok 140 MHz bij 100 graden), de Vérité haalt 107 MHz en de Voodoo 62 MHz op zijn klok van 50. Het ontwerp is 77.556 ALM's (18% van de chip), 738 geheugenblokken (27%) en 220 DSP's (14%). Nog niet op de kaart geladen.
+- **Meekijken** in `fpga1768/tb_1768rv.sv`: `+vdin=` (wat de Voodoo krijgt), `+vrtin=` (registers van de Vérité), `+vpc=` (eerste instructies van de Vérité), `+spion` (elke milliseconde de stand).
+- Toetsen: `tests/rv_test.py --maak2` en `--bord2`, en `tools/rv1768.py toets2` voor op de kaart.

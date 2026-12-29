@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Vertaalt Quake (bron van id Software, GPL, in riscv/bron/quake) voor een kale RISC-V. Gebruik: bouw.py [gl] [kern] [bord] [uitvoermap]; met "gl" GLQuake met de tekenlaag voor de Verite, met "kern" voor een echte kern in simulatie, met "bord" GLQuake met geluid en toetsen voor de RISC-V op de 1768
+"""Vertaalt Quake (bron van id Software, GPL, in riscv/bron/quake) voor een kale RISC-V. Gebruik: bouw.py [gl] [kern] [bord] [v2] [uitvoermap]; met "gl" GLQuake met de tekenlaag voor de Verite, met "kern" voor een echte kern in simulatie, met "bord" GLQuake met geluid en toetsen voor de RISC-V op de 1768, met "v2" hetzelfde op de Voodoo 2, naar keuze met de Verite als rekenhulp
 
 Nodig: LLVM met RISC-V en lld (brew install llvm lld). De bron halen: git clone --depth 1 https://github.com/id-Software/Quake riscv/bron/quake"""
-import os, subprocess, sys
+import importlib.util, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); W = H + "/bron/quake/WinQuake"
 LL = next((p for p in (os.environ.get("LLVM", ""), "/opt/homebrew/opt/llvm/bin", "/usr/bin") if p and os.path.exists(p + "/clang")), "")
@@ -14,10 +14,10 @@ ZACHT = """d_edge d_fill d_init d_modech d_part d_polyse d_scan d_sky d_sprite d
     r_sprite r_surf r_vars screen""".split()
 
 
-def bouw(uit, deel=ZACHT, eigen=("sys_rv", "vid_rv"), extra=(), naam="quake.elf", kern=KERN, bord="bord_qemu"):
-    os.makedirs(uit + "/o", exist_ok=True); paren = [(W + "/%s.c" % n, n) for n in list(kern) + list(deel)] + [(H + "/%s.c" % n, os.path.basename(n)) for n in (*eigen, bord)] + [(H + "/libc/klein.c", "klein"), (H + "/start.s", "start")]
+def bouw(uit, deel=ZACHT, eigen=("sys_rv", "vid_rv"), extra=(), naam="quake.elf", kern=KERN, bord="bord_qemu", kopie=()):
+    os.makedirs(uit + "/o", exist_ok=True); paren = [((uit + "/o" if n in kopie else W) + "/%s.c" % n, n) for n in list(kern) + list(deel)] + [(H + "/%s.c" % n, os.path.basename(n)) for n in (*eigen, bord)] + [(H + "/libc/klein.c", "klein"), (H + "/start.s", "start")]
     def een(p):
-        r = subprocess.run([LL + "/clang", *(ARCH if p[0].endswith(".s") else VLAG), *extra, *(["-std=gnu11"] if p[1] in ("klein", "bord_qemu", "bord_kern", "bord_1768", "gl_verite", "vrt_dos", "proef", "proef_1768") else []), "-c", p[0], "-o", uit + "/o/%s.o" % p[1]], capture_output=True, text=True)
+        r = subprocess.run([LL + "/clang", *(ARCH if p[0].endswith(".s") else VLAG), *extra, *(["-std=gnu11"] if p[1] in ("klein", "bord_qemu", "bord_kern", "bord_1768", "gl_verite", "vrt_dos", "v2_dos", "gl_voodoo2", "proef", "proef_1768", "proef_v2") else []), "-c", p[0], "-o", uit + "/o/%s.o" % p[1]], capture_output=True, text=True)
         return p[1], r.returncode, r.stderr
     with ThreadPoolExecutor(6) as t: fout = [x for x in t.map(een, paren) if x[1]]
     if fout: raise SystemExit("\n".join("%s:\n%s" % (n, "\n".join(e.split("\n")[:12])) for n, _, e in fout[:8]) + "\n%d bestanden met fouten" % len(fout))
@@ -34,8 +34,15 @@ def bouw_gl(uit, bord="bord_qemu"): return bouw(uit + "/gl", GL, ("sys_rv", "vid
 
 KLANK = [n for n in KERN if n != "snd_null"] + ["snd_dma", "snd_mem", "snd_mix"]; BORD = ("-DBORD_1768", "-DGV_FIFO", "-I" + H + "/../pc/quake")
 def bouw_1768(uit): return bouw(uit + "/bord", GL, ("sys_rv", "snd_1768", "gl_verite", "../pc/quake/vid_vrt", "../pc/quake/vrt_dos"), ("-DGLQUAKE", "-I" + W, *BORD), "glquake.elf", KLANK, "bord_1768")
+V2 = ("-DBORD_1768", "-I" + H + "/../pc/quake")
+def dosbouw():
+    """pc/quake/bouw.py: de snelle ingangen in de bron van Quake en muur_uc.h."""
+    s = importlib.util.spec_from_file_location("dosbouw", H + "/../pc/quake/bouw.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+def bouw_v2(uit):
+    u = uit + "/v2"; os.makedirs(u + "/o", exist_ok=True); d = dosbouw(); d.microcode(u + "/o/muur_uc.h"); return bouw(u, GL, ("sys_rv", "snd_1768", "../pc/quake/gl_voodoo2", "../pc/quake/vid_v2", "../pc/quake/v2_dos"), ("-DGLQUAKE", "-I" + W, "-I" + u + "/o", *V2), "glquake.elf", KLANK, "bord_1768", d.herstelde_bron(u + "/o"))
+def bouw_proef_v2(uit): os.makedirs(uit + "/o", exist_ok=True); dosbouw().microcode(uit + "/o/muur_uc.h"); return bouw(uit, (), ("proef_v2", "../pc/quake/gl_voodoo2", "../pc/quake/v2_dos"), ("-I" + uit + "/o", *V2), "proef.elf", (), "bord_1768")
 def bouw_proef_1768(uit): return bouw(uit, (), ("proef_1768", "../pc/quake/vrt_dos"), BORD, "proef.elf", (), "bord_1768")
 
 
 if __name__ == "__main__":
-    a = [x for x in sys.argv[1:] if x not in ("gl", "kern", "bord")]; b = "bord_kern" if "kern" in sys.argv[1:] else "bord_qemu"; u = a[0] if a else H + "/uit"; print(bouw_1768(u) if "bord" in sys.argv[1:] else bouw_gl(u, b) if "gl" in sys.argv[1:] else bouw(u, bord=b))
+    a = [x for x in sys.argv[1:] if x not in ("gl", "kern", "bord", "v2")]; b = "bord_kern" if "kern" in sys.argv[1:] else "bord_qemu"; u = a[0] if a else H + "/uit"; print(bouw_v2(u) if "v2" in sys.argv[1:] else bouw_1768(u) if "bord" in sys.argv[1:] else bouw_gl(u, b) if "gl" in sys.argv[1:] else bouw(u, bord=b))

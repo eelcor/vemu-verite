@@ -22,6 +22,21 @@ module tb_1768rv;
         if (bord.e_req && bord.e_we && bord.e_gnt) stroom[bord.e_addr[17:3]] <= bord.e_wdata;
         if (ff != 0 && bord.host.fin_push) begin $fwrite(ff, "%u", bord.host.fin_din); n_f <= n_f + 1; end
     end
+`ifdef VOODOO
+    // +vdin=bestand: alles wat de Voodoo over de bus krijgt, als adres en woord. +spion: elke milliseconde waar hij mee bezig is
+    integer fv = 0; reg [1023:0] vnaam; reg spion = 0;
+    initial begin if ($value$plusargs("vdin=%s", vnaam)) fv = $fopen(vnaam, "w"); spion = $test$plusargs("spion"); end
+    always @(posedge clk) if (fv != 0 && bord.vdx.host.neem && bord.vdx.host.b_we) $fwrite(fv, "%h %h %h\n", {bord.vdx.host.b_addr[23:2], 2'b00}, bord.vdx.host.b_be, bord.vdx.host.b_wd);
+    always #1_000_000 if (spion) $display("%0d us: %0d woorden, stand %h, rij %0d", $time / 1000, bord.vdx.host.m_woord, bord.vdx.host.stand, bord.vdx.host.rij_n);
+`endif
+    // +vrtin=bestand: elke voltooide busactie op het registervenster van de Verite: schrijven of lezen, adres, bytes, woord
+    integer fi = 0; reg [1023:0] inaam;
+    initial if ($value$plusargs("vrtin=%s", inaam)) fi = $fopen(inaam, "w");
+    always @(posedge clk) if (fi != 0 && bord.host.b_req && bord.host.b_ack && !bord.host.b_io && bord.host.b_addr[31:24] == 8'h13) $fwrite(fi, "%s %h %h %h\n", bord.host.b_we ? "w" : "r", {bord.host.b_addr[23:2], 2'b00}, bord.host.b_be, bord.host.b_we ? bord.host.b_wd : bord.host.b_rd);
+    // +vpc=bestand: de eerste 6000 instructies van de Verite na het loslaten
+    integer fp = 0, pn = 0; reg [1023:0] pnaam;
+    initial if ($value$plusargs("vpc=%s", pnaam)) fp = $fopen(pnaam, "w");
+    always @(posedge clk) if (fp != 0 && bord.host.c_run && bord.host.d_issue && pn < 6000) begin pn = pn + 1; $fwrite(fp, "%0d %h %h in %0d uit %0d\n", $time / 1000, bord.host.d_pc, bord.host.d_insn, bord.host.fin_cnt, bord.host.fout_cnt); end
     task tik(input p, input q); begin tms = p; tdi = q; #25 bitje = tdo; tck = 1; #25 tck = 0; end endtask
     task ir(input [9:0] v); begin tik(1,0); tik(1,0); tik(0,0); tik(0,0); for (k = 0; k < 10; k = k + 1) tik(k == 9, v[k]); tik(1,0); tik(0,0); end endtask
     task dr(input [63:0] v, output [63:0] y); begin tik(1,0); tik(0,0); tik(0,0); for (k = 0; k < 64; k = k + 1) begin tik(k == 63, v[k]); y[k] = bitje; end tik(1,0); tik(0,0); end endtask

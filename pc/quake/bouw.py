@@ -53,15 +53,21 @@ def microcode(uit):
     open(uit, "w").write("static const uint32_t MUUR_UC[] = { %s };\n" % ", ".join("0x%08x" % w.get(4 * i, 0) for i in range(0x40, n)))
 
 
+def herstelde_bron(doel):
+    """Kopieen van de bestanden van Quake waar de snelle ingangen in moeten; geeft hun namen."""
+    k = {}
+    for n, oud, nieuw in HERSTEL:
+        k.setdefault(n, open(W + "/%s.c" % n, encoding="latin-1", newline="").read().replace("\r\n", "\n"))
+        if k[n].count(oud) != 1: raise SystemExit("%s.c is anders dan verwacht (%d keer): %s" % (n, k[n].count(oud), oud[:60]))
+        k[n] = k[n].replace(oud, nieuw)
+    for n in k: open(doel + "/%s.c" % n, "w", encoding="latin-1").write(k[n])
+    return list(k)
+
+
 def bouw(uit, v2=0):
     os.makedirs(uit + "/o", exist_ok=True); los = [(H + "/vid_vrt.c", ["-std=gnu89"]), (H + "/vrt_dos.c", ["-std=gnu99"]), (RV + "/gl_verite.c", ["-std=gnu99"])]; kopie = {"sys_dos"}
     if v2:
-        los = [(H + "/vid_v2.c", ["-std=gnu89"]), (H + "/v2_dos.c", ["-std=gnu99", "-I" + uit + "/o"]), (H + "/gl_voodoo2.c", ["-std=gnu99"])]; microcode(uit + "/o/muur_uc.h"); k = {}
-        for n, oud, nieuw in HERSTEL:
-            k.setdefault(n, open(W + "/%s.c" % n, encoding="latin-1", newline="").read().replace("\r\n", "\n"))
-            if k[n].count(oud) != 1: raise SystemExit("%s.c is anders dan verwacht (%d keer): %s" % (n, k[n].count(oud), oud[:60]))
-            k[n] = k[n].replace(oud, nieuw)
-        for n in k: open(uit + "/o/%s.c" % n, "w", encoding="latin-1").write(k[n]); kopie.add(n)
+        los = [(H + "/vid_v2.c", ["-std=gnu89"]), (H + "/v2_dos.c", ["-std=gnu99", "-I" + uit + "/o"]), (H + "/gl_voodoo2.c", ["-std=gnu99"])]; microcode(uit + "/o/muur_uc.h"); kopie |= set(herstelde_bron(uit + "/o"))
     s = open(W + "/sys_dos.c").read().replace("static qboolean\t\tisDedicated", "qboolean\t\tisDedicated")    # nieuwe compilers weigeren dit
     if v2:                                                                                           # Quake zet anders al het geheugen vast, en dan loopt malloc van de texturen vast
         oud = "quakeparms.membase = dos_getmaxlockedmem (&quakeparms.memsize);"
