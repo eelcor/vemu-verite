@@ -21,7 +21,8 @@ het beeld, het geluid reist mee, en een webpagina op een laptop of tablet laat h
 | | |
 |---|---|
 | ![vQuake](docs/schermen/vquake_verite.jpg) | **vQuake op de Vérité.** De Quake-versie voor kaarten van Rendition, met Renditions eigen microcode op onze nagebouwde kern. |
-| ![GLQuake](docs/schermen/glquake_e1m1.jpg) | **GLQuake op de Voodoo 1.** QDOS met de echte Glide-bibliotheek. De Voodoo zelf is [zSST](https://github.com/nand2mario/zSST); wij hebben hem aangesloten en er vijf fouten in hersteld. In simulatie is er ook een Voodoo 2 van te maken (zie [pc/README.md](pc/README.md)). |
+| ![GLQuake](docs/schermen/glquake_e1m1.jpg) | **GLQuake op de Voodoo 1.** QDOS met de echte Glide-bibliotheek. De Voodoo zelf is [zSST](https://github.com/nand2mario/zSST); wij hebben hem aangesloten en er vijf fouten in hersteld. |
+| ![GLQuake op de Voodoo 2](docs/schermen/glquake_voodoo2.jpg) | **GLQuake op de Voodoo 2.** Dezelfde kaart met een eigen voorstuk dat de driehoeken in de chip opzet, en een tweede textuureenheid. De echte Glide voor de Voodoo 2 werkt ermee. Zie [pc/README.md](pc/README.md). |
 | ![FreeDOS](docs/schermen/freedos.jpg) | **FreeDOS** op de z86-processor, met een schijf die in het DDR4 van de kaart staat. |
 | ![landschap](docs/demo_landschap.png) | **Eigen microcode:** een vlucht over een landschap met textuur, mist, spiegelend water, slagschaduwen, dag en nacht, uitgerekend op de RISC-kern van de Vérité. |
 | ![Quake op RISC-V](docs/schermen/quake_riscv.png) | **Quake zonder pc** (alleen in simulatie): een kleine RISC-V rekent, de Vérité tekent. Zie [docs/RISCV.md](docs/RISCV.md). |

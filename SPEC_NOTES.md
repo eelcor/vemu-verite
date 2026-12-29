@@ -1414,7 +1414,7 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 ## Ronde 57: van Voodoo 1 naar Voodoo 2
 
 28 en 29 december 2026. Op verzoek van de eigenaar, in drie stappen: driehoeken opzetten in de chip, een tweede textuureenheid, en zich melden als Voodoo 2. Keuze bij het bouwen (`voodoo2`, `VOODOO2=1`); zonder die keuze blijft het een Voodoo 1.
-Alles hieronder is getoetst in simulatie, nog niet op de kaart. `[B]` = zo staat het in de Glide-bron of in MAME; een echte Voodoo 2 om op te meten is er niet.
+Eerst getoetst in simulatie, sinds 29 december ook op de kaart (onderaan). `[B]` = zo staat het in de Glide-bron of in MAME; een echte Voodoo 2 om op te meten is er niet.
 
 - **`pc/voodoo2_voor.sv`** staat voor zSST. Hij pakt de CMDFIFO uit (pakketten 0 tot en met 5), rekent van drie hoekpunten de beginwaarden en hellingen uit (hooguit ongeveer 130 klokken per driehoek) en geeft daarna gewone Voodoo 1-opdrachten door.
   Een echte kaart legt de CMDFIFO in zijn eigen geheugen; hier gaan de woorden in volgorde van schrijven meteen door `[A]`: dat werkt zolang de processor op volgorde schrijft, en dat doet Glide.
@@ -1432,5 +1432,18 @@ Alles hieronder is getoetst in simulatie, nog niet op de kaart. `[B]` = zo staat
   Vier plaatsingen misten de timing: -0,310 en -0,203 ns (zaad 7 en 3, nog met een oudere `voodoo2_voor.sv`), -0,059 ns (zaad 11) en -1,328 ns (zaad 13). Bij de eerste drie zat het tekort alleen in de klok van de z86,
   op een tot drie eindpunten; de paden die we bekeken liepen allemaal naar `dirty_line_count_q` in de datacache. De Voodoo 2 haalt zijn klok in alle vier.
 - **De teller van de datacache** telde bij vier wegen twaalf bits na elkaar op. `pc/z86_herstel.py` telt nu eerst de bits en doet dan een optelling; de stand is elke klok gelijk (`tests/dos_test.py`: alle 16.384 invoeren, met 2 en 4 wegen).
-  Daarmee halen alle drie de plaatsingen de timing op 57 MHz: +0,329, +0,291 en +0,199 ns (zaad 3, 11 en 19), bij 323.796, 322.559 en 322.473 ALM's `[M]`. De beste is `verite_1768_dos19.rbf` (29 december 2026), nog niet op de kaart.
+  Daarmee halen alle drie de plaatsingen de timing op 57 MHz: +0,329, +0,291 en +0,199 ns (zaad 3, 11 en 19), bij 323.796, 322.559 en 322.473 ALM's `[M]`. De beste is `verite_1768_dos19.rbf` (29 december 2026).
   De hele pc met de volledige z86 en deze teller slaagt in simulatie voor `voodoo_demo.asm` (0 van de 288.746 zekere punten anders), `rom_proef.asm` en `deling.asm`.
+- **Op de kaart** `[M]` (`verite_1768_dos19.rbf`): alle onderdelen van `dos1768.py toets` en `voodoo` goed, proefbeeld 0 van de 288.746 zekere punten anders. De echte Glide 3 voor de Voodoo 2 (cvg) vindt de kaart en GLQuake (QDOS) speelt.
+  `timedemo demo1`, 640x480, stand 3, met geluid en livebeeld, elk een keer gemeten:
+
+| | Voodoo 1 (dos18) | Voodoo 2 (dos19) |
+|---|---|---|
+| hele beeld | 16,6 | 17,5 (een eerdere meting met een andere gamma, vlak na de start: 17,0) |
+| klein venster (`viewsize 30`) | niet gemeten | 22,1 |
+
+  De winst is dus klein. Met een klein venster kost een beeld nog 45 van de 57 ms; het meeste van de tijd hangt dus niet van het aantal beeldpunten af. Waarschijnlijk is dat de processor met Quake, Mesa en Glide; dat is niet los gemeten.
+- **Groene kern in vlammen** `[M]`: Glide voor de Voodoo 2 schrijft vakje 32 van de gammatabel altijd als 0 (in de code staat een voorwaarde verkeerd om door de voorrang van bewerkingen), en zSST mengt de felste kleur voor 7/8 met dat vakje.
+  Op een echte kaart viel het kennelijk niet op, dus die gebruikt het vakje waarschijnlijk anders `[A]`. `tools/voodoo2_schijf.py` herstelt het in de eigen kopie van Glide; de RTL is niet veranderd.
+- **Te donker** `[M]`: op de Voodoo 1 blijft de tabel op gamma 1,7 staan, op de Voodoo 2 zet Quake hem bij elk level zelf op 1,0. `-gamma 1.31` uit ronde 50 maakte het daar dus dubbel donker; de schijf voor de Voodoo 2 gebruikt `-gamma 0.77`. `SSTV2_GAMMA` doet niets.
+- De eerste start na het laden van een ontwerp gaf 10.858 pariteitsfouten in kanaal 2 en daarna nog 6; in de vier starts erna 0. Waarschijnlijk leest de pc dan geheugen boven 16 MB dat nog nooit beschreven is `[A]`.

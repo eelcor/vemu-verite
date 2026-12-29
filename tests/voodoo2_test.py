@@ -140,6 +140,15 @@ def bouw(z, d, top="tb_voodoo", eigen=("tb_voodoo.sv",), extra=(), een=False):
     if r.returncode: print("\n".join(x for x in r.stdout.split("\n") if "Error" in x)[:3000]); raise SystemExit("bouwen mislukt")
 
 
+def schijf():
+    """tools/voodoo2_schijf.py op een nagemaakt stukje: alleen vakje 32 van de gammatabel verandert, en maar een keer."""
+    import voodoo2_schijf as s
+    e = b"voor" + s.OUD + b"na"; n = s.dxe(e)
+    meld(len(s.OUD) == 12 and n == b"voor" + s.OUD[:8] + b"\xff\xff\xff\x20" + b"na", "herstel van Glide: vakje 32 van de gammatabel wordt FFFFFF")
+    try: s.dxe(n); meld(False, "een onbekende Glide wordt geweigerd")
+    except SystemExit: meld(True, "een onbekende Glide wordt geweigerd")
+
+
 def kaart(z, plaatje=None):
     with tempfile.TemporaryDirectory() as d:
         bouw(z, d); regels, ptr = busregels(); open(d + "/bus", "w").write("\n".join(regels) + "\n")
@@ -161,6 +170,6 @@ def kaart(z, plaatje=None):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["--zsst"]: kaart(*a[1:3])
-    elif shutil.which("iverilog"): voor()
+    elif shutil.which("iverilog"): schijf(); voor()
     else: print("OVERGESLAGEN: geen Icarus")
     sys.exit(not goed)

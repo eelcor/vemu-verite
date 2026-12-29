@@ -125,6 +125,7 @@ python3 tests/voodoo2_test.py                          # voorstuk naast het reke
 python3 tests/voodoo2_test.py --zsst ../zSST           # de hele kaart in Verilator, vlak met twee texturen
 sh pc/qemu/bouw.sh                                     # QEMU met onze kaarten
 python3 tools/voodoo_qemu.py cc ../zSST /tmp/vd2 && python3 tools/voodoo_qemu.py lib /tmp/vd2
+python3 tools/voodoo2_schijf.py pc/dos/qdos.img <QDOS>/voodoo/cvg/glide3x.dxe pc/dos/qdos_v2.img   # schijf voor de kaart: Glide voor de Voodoo 2 en de juiste gamma
 GL=fxmesa AANTAL=9 python3 tools/voodoo_qemu.py start /tmp/vd2 /tmp/vd2uit 30     # QDOS met de echte Glide; EEN=1 bij cc en start is een Voodoo 1
 ```
 `+vbeeld=bestand` bewaart het beeld van de Vérité: een regel met breedte, hoogte, formaat en regelafstand, dan de rijen.
