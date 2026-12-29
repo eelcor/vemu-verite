@@ -58,6 +58,10 @@ riscv-test:
 koppel-test: vemu
 	python3 tests/koppel_test.py
 
+# Eigen OpenGL-laag voor GLQuake op de Voodoo 2, met en zonder de Vérité als rekenaar (vereist numpy)
+v2gl-test: vemu
+	python3 tests/v2gl_test.py
+
 glqv-test:
 	python3 tests/glqv_test.py
 

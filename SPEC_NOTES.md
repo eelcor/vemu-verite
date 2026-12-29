@@ -1529,3 +1529,38 @@ Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep
   Quake kost daarvan ongeveer 13,6 ms, dus onze laag met het schrijven naar de kaart hooguit ongeveer 20 ms. Mesa en Glide samen kosten 31,7 ms zonder wachten. Dat zou de processor van 45 naar ongeveer 34 ms per beeld brengen `[A]`; het zijn wel verschillende bouwsels van Quake.
 - Dan is de Voodoo weer de rem (32 ms bezig zonder wachten op de terugslag). Een eigen laag kan muur en belichting in een keer tekenen met de tweede textuureenheid, wat Mesa hier niet doet (ronde 57); dat scheelt de Voodoo en de processor een doorgang.
 - In de metingen zonder wachten op de terugslag staat Mesa op een ander adres; die zijn hier niet gebruikt.
+
+## Ronde 61: een eigen tekenlaag op de Voodoo 2, met en zonder de Vérité
+
+29 december 2026. Mesa en Glide zijn vervangen door een eigen, kleine OpenGL-laag (`pc/quake/gl_voodoo2.c`), en de Vérité kan de hoekpunten van de muren omrekenen (`microcode/muur.s`). Alleen software; op de kaart staat nog `verite_1768_dos20.rbf`.
+
+- **De laag**: rekent om, knipt af en schrijft waaiers (pakket van soort 3) in de CMDFIFO. De muren worden verzameld en per textuur getekend, met muur en belichting in een doorgang: de muur in TMU1, de belichting in TMU0. Diepte is de W-buffer.
+  Registers en pakketten volgens Glide en MAME `[B]`. De klok, de DAC en de beeldstraal van een echte Voodoo 2 stelt de laag niet in `[A]`: op een echte kaart geeft hij zo waarschijnlijk geen beeld.
+- **De Vérité** krijgt per beeld de matrix en nummers van muren; hun hoekpunten staan al in zijn geheugen. Hij rekent ze om en zet de pakketten voor de Voodoo klaar. De processor haalt die op en schrijft ze door, zoals in een pc met beide kaarten had gekund.
+  Muren die door het oog of langs de rand lopen doet de processor zelf (9 per beeld). In de RTL kost een hoekpunt ongeveer 138 klokken; de uitvoer is daar gelijk aan die van vemu `[M]`.
+- **Op de kaart** `[M]`: 640x480, stand 3, met geluid, `timedemo demo1` (969 beelden). Links ronde 59 (QDOS met Mesa en Glide), rechts de eigen laag:
+
+| | Mesa en Glide | eigen laag | eigen laag met Vérité |
+|---|---|---|---|
+| beelden per seconde | 20,3 | **24,6** | 24,7 |
+| zonder wachten op de terugslag | 21,9 | **30,7** | 30,7 |
+| klein venster (`viewsize 30`) | 21,6 | **29,7** | 29,7 |
+| klein venster, zonder wachten op de terugslag | niet gemeten | **40,1** | 40,0 |
+
+| ms per beeld, eigen laag | gewoon | met Vérité | klein venster | met Vérité |
+|---|---|---|---|---|
+| wachten op de beeldwissel | 19,8 | 19,5 | 6,6 | 6,4 |
+| muren | 3,3 | 3,6 | 2,8 | 3,2 |
+| de rest: Quake, geluid, modellen, aanroepen | 17,6 | 17,4 | 15,5 | 15,4 |
+| samen | 40,7 | 40,5 | 24,9 | 25,0 |
+
+  De twee kolommen "klein venster" zijn zonder wachten op de terugslag. Quake is links een ander bouwsel (QDOS) dan rechts (de bron van id), dus een deel van het verschil kan daarvan komen.
+- **De eigen laag haalt de processor van de rem**: die is nog 21 ms per beeld bezig (was ongeveer 45) en wacht de helft van de tijd op de Voodoo en de terugslag.
+- **De Vérité helpt hier niet.** De muren kosten de processor zelf maar 3,3 ms, en via de Vérité 3,6: de 3.225 woorden per beeld ophalen en doorschrijven, en wachten tot ze er zijn (1.095 keer kijken zonder dat er iets stond), kost evenveel als het rekenwerk scheelt.
+  Dat past bij de schatting van ronde 60: het vervoer eet de winst op. In beelden per seconde is het 24,6 tegen 24,7, twee keer gemeten.
+  Winst zit er alleen in als de processor iets anders kan doen terwijl de Vérité rekent, en dan nog hooguit ongeveer 3 van de 40 ms.
+- **Beeld** `[M]`: in QEMU, met de RTL van de Voodoo erin, verschillen 317 van de 307.200 punten tussen met en zonder Vérité, hooguit een kleurstap.
+- **Onderweg hersteld**: Quake zet standaard al het vrije geheugen vast (115 van de 128 MB). Dan is er niets over voor de texturen, en crasht `malloc` later, soms pas bij het openen van het meetbestand. Het programma neemt nu 32 MB voor Quake zelf (`-mem` verandert dat).
+  Bij een crash komt eerst het gewone scherm terug; eerder bleef het laatste beeld van de Voodoo staan en leek de pc vastgelopen. Nagegaan op de kaart met een opzettelijke crash `[M]`.
+  gcc 12 schreef het laatste woord van een kopieerlus twee keer naar de kaart; omdat het voorstuk van de Voodoo de woorden telt, gaat het schrijven nu met vaste instructies.
+- **Toetsen**: `make v2gl-test` (zonder Quake, DOS of driver): zeven controles, onder andere dat de Vérité dezelfde driehoeken geeft als de processor (hooguit 0,0079 punt en 0,00051 textuur verschil) en dat de rij twee keer rond kan.

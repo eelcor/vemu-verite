@@ -53,6 +53,7 @@ Wat in 1997 nog meer had kunnen helpen, en hier nog niet is gebouwd:
 
 1. **Niet hoeven kijken.** De Vérité zet de uitkomst in zijn eigen geheugen, en de processor haalt hem in een keer op, als hij er toch aan toe is.
 2. **Een Voodoo 2** (1998). Die rekent de hellingen zelf uit en wil alleen hoekpunten hebben: de helft van het overgebleven werk.
+   *Intussen gebouwd, voor GLQuake:* de Vérité rekent de muren om en zet de opdrachten voor de Voodoo 2 kant-en-klaar neer. Het scheelt niets: 3,6 ms per beeld via de Vérité, 3,3 ms door de processor zelf. Zie ronde 61 in [SPEC_NOTES.md](../SPEC_NOTES.md).
 
 ## Met de korte wachtrij van een echte kaart, en met een rechtstreekse verbinding
 

@@ -233,3 +233,34 @@ python3 tools/glqv.py speel glqv.img proef --opties="-width 320 +timedemo demo1"
 ```
 
 In DOS: `GLV`, met opties zoals `-width 320` (ook 400, 512, 640 en 800), `-gamma 1` (standaard 0,7: donkere kleuren lichter) en `-nosound`. `-stop +timedemo demo1` zet de meting achter `GLV.TXT`; `-kaart 4` doet alsof er 4 MB op de kaart zit en `-toestand` bewaart bij het afsluiten de registers van de Pixel Engine.
+
+## GLQuake op de Voodoo 2, met een eigen tekenlaag
+
+Dezelfde bron van Quake, met een kleine OpenGL-laag die rechtstreeks de Voodoo 2 aanstuurt, zonder Mesa en Glide ertussen. Met `-verite` rekent de Vérité de hoekpunten van de muren om. De processor haalt die op en brengt ze naar de Voodoo, zoals in een pc van 1998 met beide kaarten had gekund.
+
+| Bestand | Wat |
+|---|---|
+| `quake/gl_voodoo2.c` | de laag: opdrachtenrij, texturen, knippen, muur en belichting in een doorgang |
+| `quake/v2_dos.c` | kaarten zoeken en openen, de microcode voor de Vérité laden |
+| `quake/vid_v2.c` | de aansluiting op de bron van Quake (GPL-2.0-or-later) |
+| `../microcode/muur.s` | de Vérité: hoekpunten omrekenen en als tekenopdracht voor de Voodoo klaarzetten |
+
+Op de FPGA-kaart, 640x480, `timedemo demo1` met geluid, in beelden per seconde:
+
+| | Mesa en Glide (QDOS) | eigen laag | eigen laag met de Vérité |
+|---|---|---|---|
+| gewoon | 20,3 | 24,6 | 24,7 |
+| zonder wachten op de terugslag | 21,9 | 30,7 | 30,7 |
+
+QDOS is een ander bouwsel van Quake, dus een deel van het verschil kan daarvan komen. De Vérité maakt hier niet uit: de muren kosten de processor maar 3,3 van de 40,7 ms per beeld, en het ophalen van de uitkomst kost evenveel. Zie ronde 61 in [SPEC_NOTES.md](../SPEC_NOTES.md).
+
+![GLQuake met de eigen laag, van de kaart afgelezen](../docs/schermen/glquake_eigen_laag.jpg)
+
+```sh
+make v2gl-test                                                       # toetsen, zonder Quake, DOS of driver
+DJGPP=~/djgpp python3 pc/quake/bouw.py v2 uit                        # uit/GL2S.EXE
+python3 tools/glv2.py schijf quake.img gl2.img uit/GL2S.EXE          # quake.img: een schijf met QUAKE\ID1\PAK0.PAK op D:
+python3 tools/glv2.py speel gl2.img proef voodoo.lib --verite        # QEMU, met de RTL van de Voodoo erin
+```
+
+In DOS: `GL2`, of `GL2 -verite`. Verder `-width 512`, `-gamma 1` (standaard 0,77), `-mem 16` (standaard 32 MB voor Quake zelf), `-los` (niet op de terugslag wachten, alleen om te meten), `-kaart 4` (doen alsof de Vérité 4 MB heeft) en `-stop +timedemo demo1`, dat de meting achter `GL2.TXT` zet.
