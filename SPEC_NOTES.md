@@ -1506,3 +1506,26 @@ Een zijde is recht, dus de punten ertussen liggen er dan ook buiten en het beeld
 
   De Voodoo is 15 ms per beeld korter bezig, zoals berekend. Nu is de processor de rem: een klein venster scheelt nog maar 3 ms, en de helft van de tijd zit in Mesa.
 - Pariteitsfouten: 104 en 6 bij de eerste ronde na het laden, daarna 12 en 0 per ronde. Die 12 waren er in ronde 58 ook in elke ronde, steeds in kanaal 1; de oorzaak is niet uitgezocht.
+
+## Ronde 60: waar Mesa zijn tijd aan besteedt
+
+29 december 2026. GLQuake op de Voodoo 2 gebruikt Mesa 3.4.2 `[M]` (staat in het bestand). De steekproeven van ronde 58 en 59 zijn per functie verdeeld; de functies zijn herkend aan hun machinecode `[A]`, want er staan geen namen in.
+Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep hooguit 0,5 ms verschil. In ms per beeld `[M]`:
+
+| | ms |
+|---|---|
+| hoekpunten een voor een aannemen (`glVertex`, `glTexCoord`, `glColor`, `glBegin`, `glEnd`, met het doorverwijzen) | 5,1 |
+| omrekenen: matrix 2,4, randtoets en delen door w 2,2, naar beeldmaat 0,7 | 5,3 |
+| knippen aan de beeldrand | 3,7 |
+| hoekpunten klaarzetten voor Glide | 1,9 |
+| driehoeken langslopen en doorgeven | 1,9 |
+| overig: buffers wissen en aanvullen, toestand nagaan, tientallen kleine functies | 6,4 |
+| samen | 24,3 |
+
+- **Wat de Vérité kan overnemen**: het omrekenen (5,3 ms), en met het knippen erbij 9,0 ms. Daar gaat het vervoer vanaf. Een beeld heeft ongeveer 1.700 hoekpunten (QEMU, geteld in de tekenopdrachten `[M]`), met minstens drie woorden heen en drie terug.
+  Teruglezen en doorschrijven kostte in ronde 55 minstens 32 klokslagen per woord. Dan is de winst bij alleen het omrekenen naar schatting 2 tot 3 van de 49 ms `[A]`.
+  Teruglezen vervalt met de rechtstreekse verbinding (stand 2), maar die bestaat op geen echte kaart.
+- **Een eigen, kleine OpenGL-laag** kan meer weghalen: ook het aannemen, het klaarzetten en het overige zijn dan grotendeels weg. Aanwijzing: GLQuake op de Vérité met onze laag (`riscv/gl_verite.c`) doet op 320x200 een heel beeld in 33,7 ms (ronde 56), waarbij de chip bijna niet remt.
+  Quake kost daarvan ongeveer 13,6 ms, dus onze laag met het schrijven naar de kaart hooguit ongeveer 20 ms. Mesa en Glide samen kosten 31,7 ms zonder wachten. Dat zou de processor van 45 naar ongeveer 34 ms per beeld brengen `[A]`; het zijn wel verschillende bouwsels van Quake.
+- Dan is de Voodoo weer de rem (32 ms bezig zonder wachten op de terugslag). Een eigen laag kan muur en belichting in een keer tekenen met de tweede textuureenheid, wat Mesa hier niet doet (ronde 57); dat scheelt de Voodoo en de processor een doorgang.
+- In de metingen zonder wachten op de terugslag staat Mesa op een ander adres; die zijn hier niet gebruikt.
