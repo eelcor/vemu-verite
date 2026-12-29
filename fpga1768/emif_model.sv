@@ -19,7 +19,10 @@ module emif (
     input  wire  [71:0] amm_byteenable_0,
     output reg          amm_readdatavalid_0
 );
-`ifdef DOS
+`ifdef RISCV
+    localparam AB = 22;                                      // 256 MB vanaf 0
+    function [AB-1:0] plek(input [24:0] a); plek = a[21:0]; endfunction
+`elsif DOS
     localparam AB = 22;                                      // 128 MB vanaf 0 en 128 MB vanaf 256 MB (de schijf van de DOS-pc)
     function [AB-1:0] plek(input [24:0] a); plek = {a[22], a[20:0]}; endfunction
 `else

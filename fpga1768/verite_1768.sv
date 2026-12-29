@@ -380,7 +380,10 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
 `else
     localparam MET_PCI = 0, CHIPBITS = 22;
 `endif
-`ifdef GELUID
+`ifdef RISCV
+    localparam MET_GELUID = 1;                               // het programma vult de ring zelf
+    wire        a_clk = 1'b0;
+`elsif GELUID
     localparam MET_GELUID = 1;                               // Sound Blaster 16 (pc/geluid.sv); de OPL3 loopt op een kwart van de klok
     reg         a_tel = 0, a_clk = 0;
     always @(posedge clk) begin a_tel <= !a_tel; if (a_tel) a_clk <= !a_clk; end
@@ -389,6 +392,15 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
     wire        a_clk = 1'b0;
 `endif
     wire [31:0] d_gel, d_luid;
+`ifdef RISCV
+    // Een RISC-V in plaats van de DOS-pc (pc/pc_rv.sv), samen met VRTPCI. Zonder VGA: staat het beeld van de Vérité uit, dan leest de host de tekst op B8000.
+    pc_rv rv (.clk(clk_pc), .rst_n(pc_rst_n[1]), .stand(d_stand), .eip(d_eip), .post(d_post), .klaar(d_stil), .scherm(d_scherm), .cursor(d_cursor), .gel_n(d_gel), .gel_luid(d_luid),
+        .g_clk(clk), .g_rst(d_rst), .g_req(d_req), .g_we(d_we), .g_addr(d_addr), .g_be(d_ben), .g_wd(d_wdn), .g_gnt(gnt2 && !j2), .g_rv(k2_rv && !k2_wie[0]), .g_rd(d_rdn), .t_v(op_v && op == 8'd12), .t_d(arg[7:0]),
+        .b_req(b_req), .bus_we(b_we), .bus_io(b_io), .bus_addr(b_addr), .bus_be(b_be), .bus_wd(b_wd), .b_ack(b_ack), .b_rd(b_rd));
+    reg  [23:0] gt_tel;                                      // zes keer per seconde kijken of er nieuwe tekst is
+    always @(posedge clk) gt_tel <= gt_tel + 24'd1;
+    assign d_log = 32'd0, gt_req = 1'b0, gt_addr = 32'd0, gt_wdata = 64'd0, gt_zicht = 32'd0, gt_breed = 11'd720, gt_hoog = 11'd400, gt_tekst = 1'b1, gt_n = {7'd0, gt_tel[23]};
+`else
     pc_dos #(.GELUID(MET_GELUID), .MB(128), .HZ(PCHZ), .HZ1(28'(32'(PCHZ) * 20 / 18)), .HZ2(28'(32'(PCHZ) * 20 / 16)), .HZ3(28'(32'(PCHZ) * 20 / 15)), .PCI(MET_PCI)) dos (.a_clk(a_clk), .gel_n(d_gel), .gel_luid(d_luid), .stand(d_stand), .clk(clk_pc), .rst_n(pc_rst_n[1]), .sectoren(d_sec), .cilinders(d_cil), .halted(d_stil), .eip(d_eip), .post(d_post), .tekst_v(), .tekst(),
         .scherm(d_scherm), .cursor(d_cursor), .log_n(d_log), .g_clk(clk), .g_rst(d_rst), .g_req(d_req), .g_we(d_we), .g_addr(d_addr), .g_be(d_ben), .g_wd(d_wdn),
         .g_gnt(gnt2 && !j2), .g_rv(k2_rv && !k2_wie[0]), .g_rd(d_rdn), .t_v(op_v && op == 8'd12), .t_d(arg[7:0]),
@@ -397,6 +409,7 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
         .b_req(b_req), .bus_we(b_we), .bus_io(b_io), .bus_addr(b_addr), .bus_be(b_be), .bus_wd(b_wd), .b_ack(b_ack), .b_rd(b_rd));
 `else
         .b_req(), .bus_we(), .bus_io(), .bus_addr(), .bus_be(), .bus_wd(), .b_ack(1'b0), .b_rd(32'd0));
+`endif
 `endif
 `else
     localparam CHIPBITS = 22;                                // 4 MB
@@ -463,7 +476,11 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
 `ifdef DOS
             4'd8: status <= {d_scherm, d_cursor, d_eip};
             4'd9: status <= {d_log, 16'd0, d_post, 4'd0, d_stand, d_stil, dos_aan};
+`ifdef RISCV
+            4'd10: status <= {48'h52495343_5600, 16'h0103};      // "RISCV", met geluid, versie 3
+`else
             4'd10: status <= {48'h444F5350_4300, 7'd0, MET_GELUID != 0, MET_PCI == 2 ? 8'd4 : MET_PCI == 1 ? 8'd3 : 8'd2};          // "DOSPC", versie
+`endif
             4'd15: status <= {d_gel, d_luid};                // geluid: regels van 64 bytes in de ring, en tot waar er beweging in zat
             4'd12: status <= {48'd0, rij_n};
 `ifdef VRTPCI

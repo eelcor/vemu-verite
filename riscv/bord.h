@@ -1,4 +1,4 @@
-/* Wat het programma van het bord nodig heeft. bord_qemu.c vult dit in voor QEMU (-M virt, met semihosting). */
+/* Wat het programma van het bord nodig heeft. bord_qemu.c vult dit in voor QEMU (-M virt, met semihosting), bord_kern.c voor een kern in simulatie en bord_1768.c voor de kaart. */
 #pragma once
 #include <stdint.h>
 #define RAM_EIND 0x85FFFE00u

@@ -51,8 +51,9 @@ geluid-test:
 	python3 tests/geluid_test.py
 
 # Quake op RISC-V: C-bibliotheek en tekenlaag (LLVM en qemu-system-riscv32; Quake zelf is niet nodig)
-riscv-test:
+riscv-test: vemu
 	python3 tests/riscv_test.py
+	python3 tests/rv_test.py
 
 # De Vérité rekent, de Voodoo tekent: microcode/koppel.s in vemu naast een eigen berekening (vereist numpy)
 koppel-test: vemu

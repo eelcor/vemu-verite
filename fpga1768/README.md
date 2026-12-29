@@ -73,6 +73,8 @@ De versie met 128 MB, de gammatabel van de Voodoo in de encoder en GLQuake is `v
 Met `GELUID` erbij (`geluid` achter `pc/quartus.py`) komt er een Sound Blaster 16 met OPL3 in de pc: `verite_1768_dos18.rbf`, 312.486 ALM's (73%). Die versie mist de timing met 0,025 ns
 op de processorklok bij 100 graden, maar werkt op de gekoelde kaart. Status 15 en 10 geven het geluid door; toetsen met `tools/dos1768.py geluid`. Zie ronde 52.
 
+Met `RISCV` naast `DOS` en `VRTPCI` staat er een RISC-V op 120 MHz op de plaats van de DOS-pc (`python3 pc/quartus_rv.py VexiiRiscv.v <uitvoermap>`): 39.761 ALM's (9%), +0,360 ns. `tools/rv1768.py` bedient hem; zie [docs/RISCV.md](../docs/RISCV.md).
+
 ## Leds
 
 Een led knippert zolang het onderdeel werk heeft: 0,04 s aan, 0,04 s uit bij 100 MHz, en tweemaal zo lang bij 50 MHz. Hoog is aan.

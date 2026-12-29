@@ -43,6 +43,21 @@ int main(int c, char **a) {
     gv_wissel(); printf("weggezet %u over %d\n", gv_tel.weggezet, gv_over()); return 0;
 }
 '''
+# Wit als eerste kleur, met vermenigvuldigen aan: ook die kleur moet verstuurd worden, elk beeld opnieuw
+C3 = r'''
+#include <GL/gl.h>
+#include <stdio.h>
+#include "gl_verite.h"
+uint32_t gv_buffer[GV_VOL + 8192]; void gv_spoel(const uint32_t *w, int n) { while (n--) printf("%08x\n", *w++); }
+int main(void) {
+    static unsigned char t[16 * 16 * 4]; int i; for (i = 0; i < 16 * 16 * 4; i++) t[i] = 255; gv_begin(640, 480); glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, 640, 480, 0, -1, 1); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glDisable(GL_CULL_FACE); glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); glBindTexture(GL_TEXTURE_2D, 5); glTexImage2D(GL_TEXTURE_2D, 0, 3, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, t);
+    for (i = 0; i < 2; i++) { gv_beeld_begin(); glColor4f(1, 1, 1, 1); glBegin(GL_TRIANGLES); glTexCoord2f(0, 0); glVertex2f(8, 8); glTexCoord2f(1, 0); glVertex2f(72, 8); glTexCoord2f(0, 1); glVertex2f(8, 72); glEnd(); gv_wissel(); }
+    return 0;
+}
+'''
+def wit(d, bouw):
+    bouw("k", C3); w = subprocess.run([d + "/k"], capture_output=True, text=True, check=True).stdout.split(); return sum(a == "00001013" and b == "ffffffff" for a, b in zip(w, w[1:]))
 def weinig(d, bouw):
     bouw("w", C2)
     for mb in (4, 16):
@@ -63,7 +78,7 @@ def toets(naam, goed):
 def main():
     d = tempfile.mkdtemp(); inc = d + "/inc"; os.makedirs(inc); os.symlink(R + "/riscv/libc/GL", inc + "/GL")
     def bouw(n, c): open(d + "/%s.c" % n, "w").write(c); subprocess.run([os.environ.get("CC", "cc"), "-O1", "-w", "-DGV_FIFO", "-I" + inc, "-I" + R + "/riscv", "-o", d + "/" + n, d + "/%s.c" % n, R + "/riscv/gl_verite.c", "-lm"], check=True)
-    bouw("t", C); weinig(d, bouw)
+    bouw("t", C); weinig(d, bouw); toets("wit als eerste kleur wordt elk beeld verstuurd", wit(d, bouw) == 2)
     rauw = bytearray((i * 37 + (i >> 8) * 11) & 255 for i in range(64 * 64 * 4)); rauw[3::4] = b"\xff" * 4096
     for b, h in ((640, 480), (320, 200)):
         uit = subprocess.run([d + "/t", str(b), str(h)], capture_output=True, text=True, check=True).stdout.split("\n"); beelden, w = [], []

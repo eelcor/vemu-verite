@@ -30,7 +30,8 @@ typedef struct { uint32_t adres; uint16_t b, h, stap, blok; uint32_t *data, gebr
 typedef struct { laag_t l[10]; uint8_t fmt, bpp, lagen, lineair, mip; uint32_t ruimte; } tex_t;
 static tex_t tex[MAX_TEX]; static int gebonden, env = 1, actief_tex = -1, actief_laag;
 static int aan_tex = 1, aan_blend, aan_diepte, aan_alfa, aan_cull, zfunc = 3, zmasker = 1, cullkant = GL_BACK, bs = 2, bd = 3;
-static uint32_t src_nu = ~0u, dst_nu = ~0u, kleur_nu = ~0u; static float z0 = 0, z1 = 1;
+static uint32_t src_nu = ~0u, dst_nu = ~0u; static int64_t kleur_nu = -1;   /* -1 = onbekend; ~0u is gewoon wit */
+static float z0 = 0, z1 = 1;
 static int vx, vy, vb, vh;
 static uint32_t stap_code(int n) {                                                       /* tabel 4.3a: som van twee termen */
     static const short A[8] = { 0, 256, 512, 1024, 4, 768, 576, 1152 }, C[8] = { 0, 16, 32, 64, 128, 1024, 2048, 4096 };
@@ -77,7 +78,7 @@ void gv_beeld_begin(void) {
 #ifdef GV_FIFO
     spoel(); weg = 0;
 #endif
-    fifo = (uint32_t *)VRT_FIFO; src_nu = dst_nu = kleur_nu = ~0u; actief_tex = -1;
+    fifo = (uint32_t *)VRT_FIFO; src_nu = dst_nu = ~0u; kleur_nu = -1; actief_tex = -1;
     uint32_t s = stap_code(B * 2); spr(4, beeld[achter]); spr(16, zbuf); spr(6, 4); spr(3, s << 8 | s << 16); spr(14, B); spr(15, H); spr(29, 0xAA); }     /* elk beeld staat op zichzelf */
 int gv_woorden(void) { return fifo - (uint32_t *)VRT_FIFO; }
 uint32_t gv_adres(void) { return beeld[achter]; }
@@ -182,7 +183,7 @@ static void veelhoek(const punt_t **v, int n) {
     }
     if (!kleur && !(aan_tex && env == 1)) { uint32_t k = (uint32_t)v[0]->k[3] << 24 | (uint32_t)v[0]->k[0] << 16 | (uint32_t)v[0]->k[1] << 8 | (uint32_t)v[0]->k[2]; if (k != kleur_nu) { spr(19, k); kleur_nu = k; } }
     toestand(laag);
-    if (kleur) kleur_nu = ~0u;
+    if (kleur) kleur_nu = -1;
     UIT((kleur ? 21 : 19) << 16 | (n == 3 ? 24 : 27));
     for (int i = 0; i < 3; i++) punt_uit(v[i], kleur, ds, dt);
     for (int i = 3; i < n; i++) { UIT(49); punt_uit(v[i], kleur, ds, dt); }

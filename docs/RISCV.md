@@ -1,13 +1,13 @@
 # Quake op een RISC-V met de Vérité
 
 De DOS-pc in dit project heeft een x86-processor nodig, en die is groot: ongeveer 59% van de FPGA, op 57 MHz. Quake zelf heeft geen x86 nodig, want de
-broncode is openbaar. Deze map onderzoekt daarom een andere machine: een kleine RISC-V-processor, rechtstreeks aan de nagebouwde Vérité, zonder DOS.
+broncode is openbaar. Dit onderdeel onderzoekt daarom een andere machine: een kleine RISC-V-processor, rechtstreeks aan de nagebouwde Vérité, zonder DOS.
 
 ![GLQuake, gerekend door een RISC-V en getekend door de Vérité](schermen/quake_riscv.png)
 
 *GLQuake op 640x480. Het spel draait op een RISC-V in QEMU, het beeld is getekend door Renditions eigen GL-microcode op `vemu`.*
 
-**Stand van zaken:** dit werkt in simulatie. Er is nog geen processor voor op de FPGA, en je kunt het nog niet spelen: het speelt de demo's af en meet.
+**Stand van zaken:** er is een bordontwerp met een RISC-V op 120 MHz dat de timing haalt en 9% van de FPGA gebruikt. Het hele bord werkt in simulatie, met toetsen en geluid. Op de kaart is het nog niet gemeten.
 
 ## Wat er uit kwam
 
@@ -109,11 +109,42 @@ De kern maken: `sbt "runMain vexiiriscv.Generate ..."` met `--with-rvm --with-rv
 **GLQuake op deze kernen** (`[M]`, zelfde proef: 20 beelden, 320x200, alleen het werk van de processor): 5,55 miljoen klokslagen per beeld met de enkele kern (3,07 per instructie) en 2,78 miljoen met de dubbele (1,54). Het geheugen
 van de proef telt daarin mee. Op de gemeten klok van 151 MHz zou de dubbele kern dus ongeveer 54 beelden per seconde kunnen voeden `[A]`. Met geheugen dat twee keer zo traag antwoordt (60 in plaats van 30 klokslagen) wordt het 2,91 miljoen.
 
+## Op de 1768-kaart
+
+Met de macro `RISCV` staat er in het bordontwerp een RISC-V op de plaats van de DOS-pc. De rest is hetzelfde: DDR4, de Vérité als PCI-kaart, de beeldencoder, de JTAG-kabel en de livepagina.
+
+| Bestand | Wat |
+|---|---|
+| `pc/rv_brug.sv` | alles wat de kern van de machine ziet: geheugen, PCI-poort, klok, toetsen, geluid. Eigen klok voor de kern, met rijen ertussen, zodat er meerdere geheugenacties tegelijk open kunnen staan |
+| `pc/pc_rv.sv` | de kern met die brug, met dezelfde aansluitingen als `pc_dos.sv` |
+| `pc/quartus_rv.py` | maakt het Quartus-project |
+| `riscv/bord_1768.c`, `snd_1768.c` | tekstscherm, logboek, bestanden, echte klok, toetsen; geluid op 44100 Hz stereo |
+| `pc/quake/vrt_dos.c`, `vid_vrt.c` | dezelfde als in de DOS-versie. Er is geen ROM: het programma geeft de Vérité zelf zijn adressen en zijn beeldstand |
+| `tools/rv1768.py` | zet programma en bestanden in het DDR4 en toont beeld en geluid in de browser |
+| `riscv/proef_1768.c`, `tel.s` | proefprogramma met eigen microcode, dus zonder driver en zonder Quake |
+
+| Adres | Wat |
+|---|---|
+| 80000000 | geheugen, via de caches; het programma staat vanaf 80100000, `pak0.pak` op 86000000, de tabel met bestanden op 8E000000 |
+| 10000000 | I/O-poorten van de PCI-bus (CF8 en CFC) |
+| 10010000 | microseconden, toets, einde, geluid, stand van de klok, plaats van het tekstscherm |
+| 11000000 | geheugen buiten de caches om, voor wat de host leest: tekst, logboek en geluid |
+| 12000000 en 13000000 | geheugen en registers van de Vérité |
+
+```sh
+python3 riscv/bouw.py bord                                           # riscv/uit/bord/glquake.elf
+python3 pc/quartus_rv.py VexiiRiscv.v /tmp/project 120               # daarna de synthese, zie het script
+python3 tools/rv1768.py toets --vrtjtag vrtjtag                      # proef op de kaart
+python3 tools/rv1768.py start --vrtjtag vrtjtag                      # GLQuake op http://localhost:8769
+python3 tools/rv1768.py meet --vrtjtag vrtjtag                       # timedemo demo1
+```
+
+Toetsen zonder kaart: `make riscv-test` (de brug met willekeurig verkeer), en het hele bord met `pc/bouw_rv.sh`; zie `tests/rv_test.py`.
+
 ## Wat er nog moet
 
-1. De kern in het bordontwerp aan het geheugen en de Vérité hangen, en dan het echte aantal beelden per seconde meten.
-2. Wachten tot de Vérité klaar is voordat een lichtkaart wordt overschreven. De DOS-versie stuurt texturen al via de FIFO; dat kan hier ook.
-3. Toetsen, geluid en bewaarde spellen. Die zijn er nu niet.
+1. Bewaarde spellen en instellingen: het programma kan nu geen bestanden schrijven.
+2. Muis: alleen toetsen gaan over de kabel.
 
 ## De Vérité rekent, de Voodoo tekent
 

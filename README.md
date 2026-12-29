@@ -26,7 +26,7 @@ het beeld, het geluid reist mee, en een webpagina op een laptop of tablet laat h
 | ![GLQuake met eigen laag](docs/schermen/glquake_eigen_laag.jpg) | **GLQuake op de Voodoo 2 met onze eigen tekenlaag**, zonder Mesa en Glide: 24,6 in plaats van 20,3 beelden per seconde. De Vérité kan de muren omrekenen. Zie [pc/README.md](pc/README.md#glquake-op-de-voodoo-2-met-een-eigen-tekenlaag). |
 | ![FreeDOS](docs/schermen/freedos.jpg) | **FreeDOS** op de z86-processor, met een schijf die in het DDR4 van de kaart staat. |
 | ![landschap](docs/demo_landschap.png) | **Eigen microcode:** een vlucht over een landschap met textuur, mist, spiegelend water, slagschaduwen, dag en nacht, uitgerekend op de RISC-kern van de Vérité. |
-| ![Quake op RISC-V](docs/schermen/quake_riscv.png) | **Quake zonder pc** (alleen in simulatie): een kleine RISC-V rekent, de Vérité tekent. Zie [docs/RISCV.md](docs/RISCV.md). |
+| ![Quake op RISC-V](docs/schermen/quake_riscv.png) | **Quake zonder pc** (bordontwerp klaar, nog niet op de kaart gemeten): een kleine RISC-V rekent, de Vérité tekent. Zie [docs/RISCV.md](docs/RISCV.md). |
 | ![Vérité en Voodoo samen](docs/schermen/koppeling.jpg) | **Twee kaarten, een beeld**: de Vérité rekent (transform en lighting), de Voodoo tekent. Zie [docs/KOPPELING.md](docs/KOPPELING.md). |
 | ![GLQuake onder DOS](docs/schermen/glquake_verite.jpg) | **GLQuake op de Vérité onder DOS** op de FPGA-kaart: onze eigen tekenlaag, met de originele OpenGL-microcode. Zie [pc/README.md](pc/README.md#glquake-voor-dos). |
 

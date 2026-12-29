@@ -33,6 +33,7 @@ StateData en StepRISC, loslaten, en daarna alleen nog de FIFO vullen, op Status 
 | `geluid.asm`, `tb_geluid.sv` | testprogramma voor het geluid (ROM van 64 KB) en een testbank zonder processor |
 | `pc_pll.py` | laat Quartus de PLL voor de eigen processorklok maken: `pc_pll.py <map met quartus> <project>/ip <MHz>`; nodig bij `klok=`. Maakt ook drie snellere klokken (1,11, 1,25 en 1,33 keer), te kiezen met `tools/dos1768.py ... --stand 1` tot `3`; die toetst Quartus niet |
 | `klokkies.sv`, `tb_klok.sv` | kiest een van de vier klokken zonder halve pulsen, met toets |
+| `pc_rv.sv`, `rv_brug.sv`, `quartus_rv.py`, `bouw_rv.sh` | een RISC-V op de plaats van de DOS-pc; zie [docs/RISCV.md](../docs/RISCV.md) |
 | `quartus.py`, `pc.sdc`, `draai.sh` | Quartus-project voor de 1768, en het script dat alle stappen draait |
 
 ## Proberen

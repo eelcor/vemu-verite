@@ -1564,3 +1564,15 @@ Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep
   Bij een crash komt eerst het gewone scherm terug; eerder bleef het laatste beeld van de Voodoo staan en leek de pc vastgelopen. Nagegaan op de kaart met een opzettelijke crash `[M]`.
   gcc 12 schreef het laatste woord van een kopieerlus twee keer naar de kaart; omdat het voorstuk van de Voodoo de woorden telt, gaat het schrijven nu met vaste instructies.
 - **Toetsen**: `make v2gl-test` (zonder Quake, DOS of driver): zeven controles, onder andere dat de Vérité dezelfde driehoeken geeft als de processor (hooguit 0,0079 punt en 0,00051 textuur verschil) en dat de rij twee keer rond kan.
+
+## Ronde 62: een RISC-V in plaats van de DOS-pc
+
+- **Bordontwerp** (macro `RISCV` naast `DOS` en `VRTPCI`): `pc/pc_rv.sv` neemt de plaats in van `pc_dos.sv`, met VexiiRiscv (RV32IMFD, twee instructies per klokslag, 2 x 16 KB cache) en `pc/rv_brug.sv`. DDR4, Vérité, encoder en kabel zijn dezelfde. Adressen staan in `docs/RISCV.md`.
+- **De brug** heeft drie AXI-poorten (instructies, gegevens, buiten de cache) en een eigen klok voor de kern. Getoetst met willekeurig verkeer bij 71, 120, 152 en 238 MHz: 0 fouten `[M]`.
+- **Synthese** `[M]`: 120 MHz gehaald met +0,360 ns bij de eerste poging (hoogste klok 137 MHz bij 100 graden; de Vérité 106 MHz op zijn klok van 100). Het hele ontwerp is 39.761 ALM's, 9% van de chip (met de x86 en de Voodoo 2 was het 76%), en 57 DSP's.
+- **Hele bord in simulatie op 120 MHz** `[M]`: het proefprogramma (`riscv/proef_1768.c`, met eigen microcode `riscv/tel.s`) heeft alle tien onderdelen goed: klok, kommagetallen, bestand, geheugen, geheugen buiten de cache, toets, kaartgeheugen, FIFO (6,3 klokslagen van de kern per woord), en verder geluid en het beeld via de encoder.
+- **GLQuake op dat gesimuleerde bord** `[M]`: start, leest `pak0.pak` en tekent. De opdrachten voor de Vérité zijn daar opgevangen en met de echte GL-microcode in vemu tot beeld gemaakt.
+- **Fout in de tekenlaag hersteld**: `gl_verite.c` gebruikte `~0` voor "nog geen kleur gestuurd", en dat is ook gewoon wit. Wit als eerste kleur van een beeld werd dus niet verstuurd. Daardoor bleef het laadscherm zwart zolang Quake nog op vermenigvuldigen stond; de DOS-versie had dezelfde fout. Toets in `tests/glqv_test.py`.
+- **Kleine C-bibliotheek**: `malloc` en `free` geven geheugen nu echt terug; de vorige versie gaf alleen uit.
+- **Nog niet gemeten**: het echte aantal beelden per seconde. Dat kan pas op de kaart. In simulatie duurt een milliseconde ongeveer een seconde.
+- Toetsen: `make riscv-test` (met `tests/rv_test.py`); het hele bord met `pc/bouw_rv.sh` en `rv_test.py --bord`.

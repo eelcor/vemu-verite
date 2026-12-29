@@ -61,8 +61,15 @@ double atof(const char *s) {
 }
 int atoi(const char *s) { int r = 0, neg = 0; while (*s == ' ' || *s == '\t' || *s == '\n') s++; if (*s == '-') { neg = 1; s++; } else if (*s == '+') s++; for (; *s >= '0' && *s <= '9'; s++) r = r * 10 + (*s - '0'); return neg ? -r : r; }
 extern char _vrij[]; static char *top = _vrij;                  /* Quake vraagt zijn geheugen een keer en houdt het */
-void *malloc(size_t n) { char *p = (char *)(((uintptr_t)top + 15) & ~15u); if ((uintptr_t)p + n > RAM_EIND) return 0; top = p + n; return p; }
-void free(void *p) { (void)p; }
+/* elk blok heeft 16 bytes ervoor met zijn maat; vrije blokken blijven heel en worden hergebruikt als ze hooguit twee keer te groot zijn */
+typedef struct blok { size_t maat; struct blok *volgend; uint32_t x[2]; } blok_t; static blok_t *leeg;
+void *malloc(size_t n) {
+    n = (n + 15) & ~15u; for (blok_t **q = &leeg; *q; q = &(*q)->volgend) if ((*q)->maat >= n && (*q)->maat <= 2 * n) { blok_t *b = *q; *q = b->volgend; return b + 1; }
+    blok_t *b = (blok_t *)(((uintptr_t)top + 15) & ~15u); if (n > RAM_EIND || (uintptr_t)(b + 1) + n > RAM_EIND) return 0; b->maat = n; top = (char *)(b + 1) + n; return b + 1;
+}
+void free(void *p) { if (p) { blok_t *b = (blok_t *)p - 1; b->volgend = leeg; leeg = b; } }
+void *calloc(size_t a, size_t b) { void *p = malloc(a * b); if (p) memset(p, 0, a * b); return p; }
+void *realloc(void *p, size_t n) { void *q = malloc(n); if (p && q) { size_t m = ((blok_t *)p - 1)->maat; memcpy(q, p, m < n ? m : n); free(p); } return q; }
 char *getenv(const char *n) { (void)n; return 0; }
 void abort(void) { printf("abort\n"); exit(134); }
 
@@ -158,6 +165,7 @@ int fprintf(FILE *u, const char *f, ...) { if (u != &uit_) return 0; va_list a; 
 
 /* bestanden: alleen lezen, uit het geheugen */
 FILE *fopen(const char *naam, const char *hoe) {
+    if (hoe[0] == 'a') return &uit_;                           /* iets ergens achter zetten: gewoon op het scherm */
     const void *p; int n = hoe[0] == 'r' ? bord_bestand(naam, &p) : -1; if (n < 0) return 0;
     for (int i = 0; i < 16; i++) if (!open_[i].bezet) { open_[i] = (FILE){ p, n, 0, 1 }; return &open_[i]; }
     return 0;
