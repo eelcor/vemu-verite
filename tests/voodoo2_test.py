@@ -2,6 +2,7 @@
 """Toetst wat de Voodoo 2 meer heeft dan de Voodoo 1. Zonder argumenten: pc/voodoo2_voor.sv (pakketten en driehoeken) in Icarus naast tools/voodoo2_model.py.
 
   python3 tests/voodoo2_test.py --zsst <map>   de hele kaart met zSST in Verilator 5: opdrachten via de CMDFIFO, een vlak met twee texturen, tellen van de textuureenheden
+  python3 tests/voodoo2_test.py --sprong <map> [bus]   tekent hetzelfde met en zonder het overslaan van lege punten: het hele geheugen moet gelijk zijn. bus: een eigen busbestand
 zSST wordt niet meegeleverd. $VERILATOR kiest de Verilator."""
 import os, random, re, shutil, subprocess, sys, tempfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(R, "tools"))
@@ -149,6 +150,66 @@ def schijf():
     except SystemExit: meld(True, "een onbekende Glide wordt geweigerd")
 
 
+def sprong():
+    """De regels die zsst_herstel.py in zSST zet, los in Icarus: na een sprong van acht mag er nooit een punt binnen de driehoek overgeslagen zijn."""
+    sys.path.insert(0, os.path.join(R, "pc")); import zsst_herstel
+    w = random.Random(59); l = []
+    for k in range(400):
+        g = w.choice((3, 20, 200, 2047)); m = [w.randrange(-g, 640 + g) * 16 + w.randrange(16) for _ in "xy"]; p = [[max(-32768, min(32767, c + w.randrange(-g * 16, g * 16 + 1))) for c in m] for _ in "abc"]
+        if k % 7 == 0: p[1][1] = p[0][1]                      # een zijde die precies vlak ligt
+        if k % 11 == 0: p[2][0] = p[1][0]                     # of precies recht
+        if k % 13 == 0: p[2] = [2 * b - a for a, b in zip(*p[:2])] if max(map(abs, p[0] + p[1])) < 8000 else p[2]      # of een driehoek zonder oppervlak
+        opp = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]); x, y = p[w.randrange(3)]
+        for q in (w.randrange(3) for _ in range(4)): l.append("%d %d %d %d %d %d %d %d" % (*p[0], *p[1], *p[2], opp < 0, y // 16 + w.randrange(-2, 3) + (p[q][1] - y) // 32))
+    with tempfile.TemporaryDirectory() as d:
+        open(d + "/in", "w").write("\n".join(l) + "\n")
+        open(d + "/t.sv", "w").write("""module t; logic signed [16:0] ax, ay, bx, by, cx, cy; logic signed [37:0] edge_ab, edge_bc, edge_ca, ver_ab, ver_bc, ver_ca; logic triangle_negative, sprong, binnen; logic signed [17:0] sx, sy;
+    integer f, x, y, x0, n = 0, sla = 0, fout = 0, in = 0; integer vrij;
+    always_comb begin
+        edge_ab = ((sx - ax) * (by - ay)) - ((sy - ay) * (bx - ax)); edge_bc = ((sx - bx) * (cy - by)) - ((sy - by) * (cx - bx)); edge_ca = ((sx - cx) * (ay - cy)) - ((sy - cy) * (ax - cx));
+        binnen = triangle_negative ? edge_ab >= 0 && edge_bc >= 0 && edge_ca >= 0 : edge_ab <= 0 && edge_bc <= 0 && edge_ca <= 0;
+""" + zsst_herstel.SPRONG + """    end
+    initial begin f = $fopen("%s/in", "r");
+        while ($fscanf(f, "%%d %%d %%d %%d %%d %%d %%d %%d", ax, ay, bx, by, cx, cy, triangle_negative, y) == 8) begin
+            x0 = ax < bx ? ax : bx; if (cx < x0) x0 = cx; x0 = (x0 + 7) >>> 4; vrij = -1000000; sy = y * 16 + 8; n++;
+            for (x = x0; x < x0 + 700; x++) begin sx = x * 16 + 8; #1; if (binnen) begin in++; if (x < vrij) fout++; end if (sprong) begin sla++; if (x + 8 > vrij) vrij = x + 8; end end
+        end
+        $display("%%0d lijnen, %%0d punten binnen, %%0d sprongen, %%0d fout", n, in, sla, fout); $finish; end
+endmodule""" % d)
+        r = subprocess.run(["iverilog", "-g2012", "-o", d + "/t", d + "/t.sv"]); u = subprocess.run(["vvp", d + "/t"], stdout=subprocess.PIPE, text=True).stdout if r.returncode == 0 else ""
+    m = re.search(r"(\d+) lijnen, (\d+) punten binnen, (\d+) sprongen, (\d+) fout", u); meld(m and m[1] == "1600" and int(m[2]) > 50000 and int(m[3]) > 100000 and m[4] == "0", "lege punten overslaan raakt nooit een punt van de driehoek: " + (m[0] if m else "liep niet af"))
+
+
+def plaat():
+    """Busregels: willekeurige driehoeken, groot, klein, dun en half buiten beeld, met diepte, menging, stippels, textuur en omgekeerde y."""
+    w = random.Random(2059); o = V.pci() + ["W M %x f %x" % (V.VEN + a, d) for a, d in V.init() + [(0x300, V.MODUS)] + V.texturen()]
+    for k in range(600):
+        g = w.choice((4, 12, 40, 40, 160)) if k % 40 else 600; m = w.randrange(-20, 660), w.randrange(-20, 500); f = lambda c: max(-900, min(1500, c + w.randrange(-g * 16, g * 16 + 1) / 16))
+        h = sorted([V.hoek(f(m[0]), f(m[1]), [w.randrange(256) for _ in "rgb"], w.randrange(65536), w.choice((1.0, 1.5, 3.0)), (w.randrange(256), w.randrange(256))) for _ in "abc"], key=lambda p: p[1])
+        if k % 9 == 0: h[1] = (h[1][0], h[0][1], h[1][2])     # vlakke bovenkant
+        if (h[0][0] - h[1][0]) * (h[1][1] - h[2][1]) == (h[1][0] - h[2][0]) * (h[0][1] - h[1][1]): continue
+        fbz = V.ACHTER | (k % 5 == 0) << 17 | (k % 6 == 0) << 2 | (k % 8 == 0) << 12
+        o += ["W M %x f %x" % (V.VEN + a, d) for a, d in [(0x110, fbz), (0x104, w.choice((V.PAD_T, V.PAD_K))), (0x10C, w.choice((0, 0, 1 << 4 | 4 << 8))), (0x140, w.getrandbits(32))] + V.driehoek(h)[0]]
+        if k % 25 == 0: o.append("S M %x 380 0" % V.VEN)
+    return o + ["S M %x 70000380 0" % V.VEN]
+
+
+def vergelijk_sprong(z, bus=None):
+    with tempfile.TemporaryDirectory() as d:
+        soorten = [(een, zonder) for een in ((False,) if bus else (False, True)) for zonder in (False, True)]; import importlib, zsst_herstel
+        if not bus: bus = d + "/bus"; open(bus, "w").write("\n".join(plaat()) + "\n")
+        pr = []
+        for i, (een, zonder) in enumerate(soorten):
+            os.environ["ZONDER_SPRONG"] = "1" if zonder else ""; os.environ["VOODOO2"] = "" if een else "1"; importlib.reload(zsst_herstel); os.mkdir("%s/%d" % (d, i)); bouw(z, "%s/%d" % (d, i), een=een)
+            pr.append(subprocess.Popen(["%s/%d/obj/tb" % (d, i), "+bus=" + bus, "+uit=%s/uit%d" % (d, i), "+mem=%s/mem%d" % (d, i), "+half=10"], stdout=subprocess.PIPE, text=True))
+        u = [q.communicate()[0] for q in pr]
+        if not all("Voodoo bezig" in x for x in u): meld(False, "de testbank liep niet af: " + " | ".join(x[-200:] for x in u)); return
+        u = [int(re.search(r"Voodoo bezig (\d+)", x)[1]) for x in u]; mem = [open("%s/mem%d" % (d, i)).read() for i in range(len(pr))]
+        for i in range(0, len(pr), 2):
+            n = sum(a != b for a, b in zip(mem[i].split(), mem[i + 1].split())); leeg = mem[i].lower().count("f81f" * 4)
+            meld(n == 0 and len(mem[i]) == len(mem[i + 1]) and u[i] < u[i + 1], "Voodoo %d met en zonder overslaan: %d woorden verschillen; bezig %d tegen %d klokken (%.0f%%), %d woorden nooit beschreven" % (1 if soorten[i][0] else 2, n, u[i], u[i + 1], 100 * u[i] / u[i + 1], leeg))
+
+
 def kaart(z, plaatje=None):
     with tempfile.TemporaryDirectory() as d:
         bouw(z, d); regels, ptr = busregels(); open(d + "/bus", "w").write("\n".join(regels) + "\n")
@@ -170,6 +231,7 @@ def kaart(z, plaatje=None):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["--zsst"]: kaart(*a[1:3])
-    elif shutil.which("iverilog"): schijf(); voor()
+    elif a[:1] == ["--sprong"]: sys.path.insert(0, os.path.join(R, "pc")); vergelijk_sprong(*a[1:3])
+    elif shutil.which("iverilog"): schijf(); sprong(); voor()
     else: print("OVERGESLAGEN: geen Icarus")
     sys.exit(not goed)

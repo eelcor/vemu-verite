@@ -16,7 +16,7 @@ StateData en StepRISC, loslaten, en daarna alleen nog de FIFO vullen, op Status 
 | `vrt_host.sv` | de PCI-kant van de Vérité: configuratie, vensters, registers, FIFO-poorten. Bovenin staat wat er nog niet in zit. `RIJ` = 15 zet een wachtrij van 32768 woorden voor de FIFO, 0 is zoals de echte chip |
 | `voodoo_host.sv`, `voodoo.sv` | een Voodoo 1 als tweede PCI-kaart: PCI-kant, geheugenbrug en beeldstand, en de koppeling met [zSST](https://github.com/nand2mario/zSST) (Apache 2.0, niet meegeleverd). Met een wachtrij van 32768 woorden (ronde 47). Zie ronde 41 in `SPEC_NOTES.md` |
 | `voodoo_demo.asm` | ROM die de Voodoo zoekt, aanzet en er een driehoek met textuur mee tekent; de registerwaarden komen uit `tools/voodoo_demo.py` |
-| `zsst_herstel.py` | herstelt een fout in zSST (het beeldvenster wisselde niet mee) zonder die bron te wijzigen; de bouwscripts doen dit zelf. Zie ronde 45 |
+| `zsst_herstel.py` | herstelt een fout in zSST (het beeldvenster wisselde niet mee) zonder die bron te wijzigen; de bouwscripts doen dit zelf. Laat de chip ook lege punten overslaan. Zie ronde 45 en 59 |
 | `voodoo_lod.sv` | het textuurniveau per beeldpunt voor de Voodoo, aangesloten door `zsst_herstel.py` (ronde 49); toets `tb_voodoo_lod.sv` |
 | `tb_voodoo_host.sv`, `tb_voodoo.sv` | toetsen: de PCI-kant zonder chip (Icarus) en met zSST maar zonder processor (Verilator) |
 | `pc_klein.sv` | z86, 64 KB geheugen en de overgang naar de klok van de Vérité |

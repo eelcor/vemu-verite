@@ -32,7 +32,7 @@ def driehoek(p):
     (ax, ay, a), (bx, by, b), (cx, cy, c) = p
     opp = (ax - bx) * (by - cy) - (bx - cx) * (ay - by)
     schaal = {**dict.fromkeys("RGBZA", 1 << 12), "S": 1 << 18, "T": 1 << 18, "W": 1 << 30}
-    r = [(0x08 + 4 * i, v * 16 & 0xFFFF) for i, v in enumerate((ax, ay, bx, by, cx, cy))]; vlak = {}
+    r = [(0x08 + 4 * i, int(v * 16) & 0xFFFF) for i, v in enumerate((ax, ay, bx, by, cx, cy))]; vlak = {}
     for i, k in enumerate(VELDEN):
         A, Bk, C = a[k], b[k], c[k]
         dx = ((A - Bk) * (by - cy) - (Bk - C) * (ay - by)) / opp

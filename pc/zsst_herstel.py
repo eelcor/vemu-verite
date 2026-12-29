@@ -22,10 +22,27 @@ wissel gedaan is, zoals bij een Voodoo met twee beelden. Zie ronde 50.
 sst1_frontend.sv: kwam er een rechtstreekse schrijfactie (fbiInit en dergelijke) binnen op de klok waarop de rij er ook een afleverde, dan ging die uit de rij verloren.
 Nu wacht de rij dan één klok. Zie ronde 57.
 
+5. sst1_fbi.sv: hij zoekt op elke lijn vanaf de linkerrand van het omhullende vlak naar de driehoek, een punt per klok. Dat was in GLQuake meer dan de helft van alle stappen.
+Ligt een punt buiten een zijde, en ligt het punt acht verder ook buiten diezelfde zijde, dan liggen de punten ertussen er ook buiten: een zijde is recht. Dan gaat hij nu
+acht punten verder. Het beeld blijft gelijk. Zie ronde 59. Met ZONDER_SPRONG=1 in de omgeving blijft dit weg, om te vergelijken (tests/voodoo2_test.py --sprong).
+
 Met VOODOO2=1 in de omgeving (of TWEE = True) komt daar HERSTEL2 bij: geen fouten, maar wat een Voodoo 2 meer heeft. De registers van de tweede textuureenheid
 (chipkeuze bit 2), zijn eigen S, T en 1/W per punt, pc/voodoo2_tmus.sv op de plaats van de ene eenheid, en beeldregels per 32 punten. Zie ronde 57.
 """
 import os, sys
+# rekent uit de drie zijden (edge_*) en hun helling in x (per punt 16 x het verschil in y) of er acht punten overgeslagen kunnen worden
+SPRONG = """        ver_ab = edge_ab + (38'(by) - 38'(ay)) * 128;             // dezelfde zijden, acht punten verder
+        ver_bc = edge_bc + (38'(cy) - 38'(by)) * 128;
+        ver_ca = edge_ca + (38'(ay) - 38'(cy)) * 128;
+        sprong = triangle_negative ? (edge_ab < 0 && ver_ab < 0) || (edge_bc < 0 && ver_bc < 0) || (edge_ca < 0 && ver_ca < 0) :
+                                     (edge_ab > 0 && ver_ab > 0) || (edge_bc > 0 && ver_bc > 0) || (edge_ca > 0 && ver_ca > 0);
+"""
+HERSTEL_SPRONG = {"fbi/sst1_fbi.sv": [
+    ("    logic triangle_inside;\n", "    logic triangle_inside;\n    logic signed [37:0] ver_ab, ver_bc, ver_ca;    // herstel: lege punten overslaan\n    logic sprong;\n"),
+    ("                          (edge_ab <= 0 && edge_bc <= 0 && edge_ca <= 0);\n", "                          (edge_ab <= 0 && edge_bc <= 0 && edge_ca <= 0);\n" + SPRONG),
+    ("                            raster_x <= raster_x + 1'b1;\n                            if (stream_pixel_eligible)\n",
+     "                            raster_x <= raster_x + (sprong ? 17'sd8 : 17'sd1);\n                            if (stream_pixel_eligible)\n"),
+]}
 HERSTEL = {"fbi/sst1_fbi.sv": [
     ("                            case (lfb.state.lfb_mode[7:6])\n                                2'd1: lfb_read_address <=\n",
      "                            case (lfb.state.lfb_mode[7] ? 2'd2 : {1'b0, lfb.state.lfb_mode[6] ^ displayed_buffer[0]})  // herstel: wisselt mee\n                                2'd1: lfb_read_address <=\n"),
@@ -109,8 +126,8 @@ TWEE = bool(os.environ.get("VOODOO2"))
 def lijst():
     """Alle bestanden met een wijziging, met hun (oud, nieuw, aantal)."""
     r = {k: list(v) for k, v in HERSTEL.items()}
-    if TWEE:
-        for k, v in HERSTEL2.items(): r[k] = r.get(k, []) + v
+    for extra in ([] if os.environ.get("ZONDER_SPRONG") else [HERSTEL_SPRONG]) + ([HERSTEL2] if TWEE else []):
+        for k, v in extra.items(): r[k] = r.get(k, []) + v
     return r
 def herstel(naam, tekst):
     """Geeft de tekst van een zSST-bestand terug, hersteld als het in HERSTEL staat (met TWEE ook in HERSTEL2)."""

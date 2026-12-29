@@ -1469,3 +1469,26 @@ Eerst getoetst in simulatie, sinds 29 december ook op de kaart (onderaan). `[B]`
   maar loopt hij er 1,67 miljoen af, 2,1 keer zo veel. Op 50 MHz is dat 33 ms, waarvan 18 ms buiten de driehoeken. Berekend uit de hoekpunten, niet gemeten in de chip; de beelden zijn niet dezelfde als in de timedemo.
 - **Mogelijk**: acht punten tegelijk overslaan als dezelfde zijde bij x en bij x + 8 allebei "buiten" zegt. De zijden zijn recht, dus alles ertussen ligt dan ook buiten en het beeld blijft gelijk. Verwachting `[A]`: de Voodoo van 47,5 naar ongeveer 32 ms.
   Daarna is de processor de rem, bij ongeveer 21 beelden per seconde. Een hogere klok voor de Voodoo (nu 50 MHz, Quartus geeft hooguit 59,6) voegt daar dan weinig aan toe.
+
+## Ronde 59: de Voodoo slaat lege punten over
+
+29 december 2026. zSST zocht op elke lijn punt voor punt van de linkerrand van het omhullende vlak naar de driehoek (ronde 58). `pc/zsst_herstel.py` laat hem nu acht punten verder gaan als dit punt en het punt acht verder allebei buiten dezelfde zijde liggen.
+Een zijde is recht, dus de punten ertussen liggen er dan ook buiten en het beeld blijft gelijk. Het geldt voor de Voodoo 1 en de Voodoo 2.
+
+- **Keuze van de sprong** `[M]`: nageteld op de tekenopdrachten van GLQuake (QEMU, 44 beelden), stap voor stap zoals de chip loopt, per beeld:
+
+| | stappen | op 50 MHz |
+|---|---|---|
+| zoals het was | 1.812.000 | 36,2 ms |
+| sprong van 8 | 1.047.000 | 20,9 ms |
+| sprong van 8 of 32 | 983.000 | 19,7 ms |
+| 4 of 32, en de lijn afbreken als de driehoek voorbij is | 969.000 | 19,4 ms |
+
+  In de driehoeken liggen 789.000 punten. Dit telt alleen stappen, geen wachten op geheugen of textuur. Een sprong van 8 haalt bijna alles; de rest is de extra vergelijkingen niet waard.
+  Het waren er iets meer dan ronde 58 schatte (1,67 miljoen): een lijn zonder een enkel punt erin liep hij helemaal af, en die telde daar niet mee.
+- **Toetsen** `[M]`: `tests/voodoo2_test.py` zet de nieuwe regels los in Icarus en gaat na dat een sprong nooit een punt van de driehoek overslaat (1.600 lijnen, ook vlakke, rechte en platte driehoeken); met een te grote sprong faalt hij.
+  `tests/voodoo2_test.py --sprong <map zSST>` tekent 600 willekeurige driehoeken met en zonder de sprong (diepte, menging, stippels, textuur, omgekeerde y, half buiten beeld): het hele geheugen is gelijk, op de Voodoo 1 en de Voodoo 2, en de chip is 51% van de tijd bezig.
+  `ZONDER_SPRONG=1` in de omgeving laat de wijziging weg.
+- **GLQuake nagespeeld** `[M]`: dezelfde 44 beelden (met het laden van de texturen erbij) door de RTL in Verilator, met en zonder de sprong: het hele geheugen is gelijk, en de Voodoo is per beeld 32,5 in plaats van 46,7 ms bezig (70%).
+- De bestaande toetsen met zSST slagen, en de hele pc met de z86 ook (`voodoo_demo`: 0 van de 288.746 zekere punten anders).
+- Verwachting op de kaart `[A]`: ongeveer 21 beelden per seconde, omdat daarna de processor de rem is (ronde 58). Nog niet op de kaart.
