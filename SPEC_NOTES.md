@@ -1491,4 +1491,18 @@ Een zijde is recht, dus de punten ertussen liggen er dan ook buiten en het beeld
   `ZONDER_SPRONG=1` in de omgeving laat de wijziging weg.
 - **GLQuake nagespeeld** `[M]`: dezelfde 44 beelden (met het laden van de texturen erbij) door de RTL in Verilator, met en zonder de sprong: het hele geheugen is gelijk, en de Voodoo is per beeld 32,5 in plaats van 46,7 ms bezig (70%).
 - De bestaande toetsen met zSST slagen, en de hele pc met de z86 ook (`voodoo_demo`: 0 van de 288.746 zekere punten anders).
-- Verwachting op de kaart `[A]`: ongeveer 21 beelden per seconde, omdat daarna de processor de rem is (ronde 58). Nog niet op de kaart.
+- **Synthese** `[M]`: drie plaatsingen, +0,306 (zaad 19), +0,196 (zaad 3) en -0,364 ns (zaad 11); 323.389 ALM's (76%), net zo veel als zonder de sprong.
+- **Op de kaart** `[M]` (`verite_1768_dos20.rbf`, zaad 19): alle onderdelen van `dos1768.py toets` en `voodoo` goed, 0 van de 288.746 zekere punten anders. GLQuake, `timedemo demo1`, 640x480, stand 3, met geluid, elk een keer, tussen haakjes de meting van ronde 58:
+
+| ms per beeld | gewoon | zonder wachten op de terugslag | klein venster (`viewsize 30`) |
+|---|---|---|---|
+| Voodoo bezig | 40,4 (55,6) | 32,2 (47,5) | 23,8 (27,1) |
+| de bus wacht op de Voodoo | 2,5 (12,2) | 0,5 (7,7) | 0,0 (0,2) |
+| Glide, met het wachten erbij | 10,2 (20,4) | 7,6 (15,1) | 7,5 (7,8) |
+| Mesa | 24,3 | 23,5 | 24,2 |
+| Quake en het geluid | 13,6 | 13,6 | 13,7 |
+| samen | 49,1 (59,0) | 45,6 (52,9) | 46,3 (46,5) |
+| beelden per seconde | 20,3 (16,9) | 21,9 (18,9) | 21,6 (21,5) |
+
+  De Voodoo is 15 ms per beeld korter bezig, zoals berekend. Nu is de processor de rem: een klein venster scheelt nog maar 3 ms, en de helft van de tijd zit in Mesa.
+- Pariteitsfouten: 104 en 6 bij de eerste ronde na het laden, daarna 12 en 0 per ronde. Die 12 waren er in ronde 58 ook in elke ronde, steeds in kanaal 1; de oorzaak is niet uitgezocht.
