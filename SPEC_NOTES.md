@@ -1442,8 +1442,30 @@ Eerst getoetst in simulatie, sinds 29 december ook op de kaart (onderaan). `[B]`
 | hele beeld | 16,6 | 17,5 (een eerdere meting met een andere gamma, vlak na de start: 17,0) |
 | klein venster (`viewsize 30`) | niet gemeten | 22,1 |
 
-  De winst is dus klein. Met een klein venster kost een beeld nog 45 van de 57 ms; het meeste van de tijd hangt dus niet van het aantal beeldpunten af. Waarschijnlijk is dat de processor met Quake, Mesa en Glide; dat is niet los gemeten.
+  De winst is dus klein; hieronder staat waarom. Een eerste timedemo na het starten geeft steeds 16,9 tot 17,0, een volgende 17,5.
 - **Groene kern in vlammen** `[M]`: Glide voor de Voodoo 2 schrijft vakje 32 van de gammatabel altijd als 0 (in de code staat een voorwaarde verkeerd om door de voorrang van bewerkingen), en zSST mengt de felste kleur voor 7/8 met dat vakje.
   Op een echte kaart viel het kennelijk niet op, dus die gebruikt het vakje waarschijnlijk anders `[A]`. `tools/voodoo2_schijf.py` herstelt het in de eigen kopie van Glide; de RTL is niet veranderd.
 - **Te donker** `[M]`: op de Voodoo 1 blijft de tabel op gamma 1,7 staan, op de Voodoo 2 zet Quake hem bij elk level zelf op 1,0. `-gamma 1.31` uit ronde 50 maakte het daar dus dubbel donker; de schijf voor de Voodoo 2 gebruikt `-gamma 0.77`. `SSTV2_GAMMA` doet niets.
 - De eerste start na het laden van een ontwerp gaf 10.858 pariteitsfouten in kanaal 2 en daarna nog 6; in de vier starts erna 0. Waarschijnlijk leest de pc dan geheugen boven 16 MB dat nog nooit beschreven is `[A]`.
+
+## Ronde 58: wat GLQuake op de Voodoo 2 afremt
+
+29 december 2026, `verite_1768_dos19.rbf`, stand 3, 640x480, `timedemo demo1`, elke meting een keer. Per meting 155.000 tot 201.000 steekproeven van de programmateller (status 8), plus de tellers van status 13 en 14 `[M]`:
+
+| ms per beeld | gewoon | zonder wachten op de terugslag | klein venster (`viewsize 30`) |
+|---|---|---|---|
+| Voodoo bezig | 55,6 | 47,5 | 27,1 |
+| de bus wacht op de Voodoo | 12,2 | 7,7 | 0,2 |
+| Glide, met het wachten erbij | 20,4 | 15,1 | 7,8 |
+| Mesa | 24,2 | 23,5 | 24,1 |
+| Quake en het geluid | 13,4 | 13,3 | 13,6 |
+| DOS en BIOS | 1,0 | 0,9 | 1,0 |
+| samen | 59,0 | 52,9 | 46,5 |
+| beelden per seconde | 16,9 | 18,9 | 21,5 |
+
+- **Op volle grootte is de Voodoo de rem**, niet de processor: hij is bijna het hele beeld bezig en zijn rij loopt vol. Pas met een klein venster is het de processor (46,5 ms).
+- Het opzetten in de chip helpt de processor wel: Glide kost zonder wachten 7,8 ms, op de Voodoo 1 was dat 14,4 (ronde 46). Die winst is op volle grootte niet te zien.
+- **Waar de Voodoo zijn tijd laat**: zSST zoekt op elke lijn vanaf de linkerrand van het omhullende vlak naar de driehoek, een punt per klok. In de tekenopdrachten van GLQuake (QEMU, 44 beelden, 1.069 driehoeken per beeld) liggen 789.000 punten in de driehoeken,
+  maar loopt hij er 1,67 miljoen af, 2,1 keer zo veel. Op 50 MHz is dat 33 ms, waarvan 18 ms buiten de driehoeken. Berekend uit de hoekpunten, niet gemeten in de chip; de beelden zijn niet dezelfde als in de timedemo.
+- **Mogelijk**: acht punten tegelijk overslaan als dezelfde zijde bij x en bij x + 8 allebei "buiten" zegt. De zijden zijn recht, dus alles ertussen ligt dan ook buiten en het beeld blijft gelijk. Verwachting `[A]`: de Voodoo van 47,5 naar ongeveer 32 ms.
+  Daarna is de processor de rem, bij ongeveer 21 beelden per seconde. Een hogere klok voor de Voodoo (nu 50 MHz, Quartus geeft hooguit 59,6) voegt daar dan weinig aan toe.
