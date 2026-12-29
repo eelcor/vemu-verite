@@ -12,7 +12,7 @@ V=; [ -z "$ZSST" ] || V="$(cd "$ZSST" && sed -n '/^RTL :=/,/^$/p' Makefile | gre
 B=$(cd "$(dirname "$0")" && pwd); Z=$(cd "$1" && pwd); P=$(cd "$2" && pwd)/rtl/pc; mkdir -p "$3"; U=$(cd "$3" && pwd); shift 3
 [ -e "$Z/.build/microcode-rtl/microcode_pkg.sv" ] || make -C "$Z" microcode-rtl
 F=$(sed 's/#.*//; s/^[[:space:]]*//' "$Z/rtl/files.f" | grep -v '^$' | sed "s#^\([^+-]\)#$Z/\1#; s#+incdir+#+incdir+$Z/#")
-python3 "$B/z86_herstel.py" "$Z" "$U/herstel"; F=$(echo "$F" | sed "s#^.*/execution/ieu.sv#$U/herstel/ieu.sv#")          # fout in z86, zie z86_herstel.py
+python3 "$B/z86_herstel.py" "$Z" "$U/herstel"; F=$(echo "$F" | sed "s#^.*/execution/ieu.sv#$U/herstel/ieu.sv#; s#^.*/memory/l1_dcache.sv#$U/herstel/l1_dcache.sv#")          # fout in z86, zie z86_herstel.py
 [ -z "$ZSST" ] || { python3 "$B/zsst_herstel.py" "$ZSST" "$U/herstel"; V=$(echo "$V" | sed "$(ls "$U/herstel" | grep "^sst1" | sed "s,.*,s#[^ ]*/&#$U/herstel/&#;,")"); }     # en in zSST, zie zsst_herstel.py
 case " $* " in *" -GGELUID=1 "*) V="$(python3 "$B/geluid_herstel.py" "$P/../.." "$U/herstel" | sed "s#^#$U/herstel/#") $B/geluid.sv $V";; esac
 ${VERILATOR:-verilator} --binary --timing -O3 -j "${TAKEN:-8}" --threads "${DRADEN:-4}" --Mdir "$U/obj" --no-assert -DSYNTHESIS --x-initial fast --x-assign fast \

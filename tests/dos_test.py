@@ -306,6 +306,22 @@ def herstelkant():
     meld(n.count("dood_q") == 4 and all(b in n for _, b in z.PAREN) and z.herstel("rtl/core.sv", oud) == oud, "herstel van de z86: de drie plekken in ieu.sv, en andere bestanden blijven gelijk")
     try: z.herstel("rtl/execution/ieu.sv", n); meld(False, "herstel weigert een bestand dat anders is")
     except SystemExit: meld(True, "herstel weigert een bestand dat anders is")
+    if shutil.which("iverilog"):                                                                                        # de teller van de vuile regels: oud en nieuw naast elkaar
+        d = [o for o, _ in z.TELLER]
+        mod = ("module NAAM #(parameter WAYS = 4) (input clk, input rst, input invalidate_valid, input ander, input [WAYS-1:0] oud, input [WAYS-1:0] nieuw, input [WAYS-1:0] raak, output [9:0] telt);\n"
+               "localparam inv_set = 0; wire vd_set = ander; wire [WAYS-1:0] inv_way_match = raak, dirty_inv_rd = raak; wire [WAYS-1:0] valid [0:0]; assign valid[0] = raak;\n" + d[4] +
+               "assign telt = dirty_line_count_q;\nalways_ff @(posedge clk) if (rst) dirty_line_count_q <= 10'd0; else begin : tel\n" + d[0] +
+               "for (int w = 0; w < WAYS; w++) begin\nlogic old_d, new_v, new_d; old_d = oud[w]; new_v = nieuw[w]; new_d = 1'b1;\n" + d[1] + " && inv_set != vd_set && inv_way_match[w] &&\n" + d[2] + "end\n" + d[3] + "end\nendmodule\n")
+        tb = """module tb; reg clk = 0, rst = 1; reg [13:0] r; integer i, w, fout = 0, z0 = 7; wire [9:0] a4, b4, a2, b2;
+            oud #(4) o4(clk, rst, r[0], r[1], r[5:2], r[9:6], r[13:10], a4); nieuw #(4) n4(clk, rst, r[0], r[1], r[5:2], r[9:6], r[13:10], b4);
+            oud #(2) o2(clk, rst, r[0], r[1], r[3:2], r[7:6], r[11:10], a2); nieuw #(2) n2(clk, rst, r[0], r[1], r[3:2], r[7:6], r[11:10], b2);
+            initial begin r = 0; #1 clk = 1; #1 clk = 0; rst = 0;
+              for (i = 0; i < 16384 * 2 + 777; i = i + 1) begin r = i; #1 clk = 1; #1 clk = 0; if (a4 !== b4 || a2 !== b2 || ^a4 === 1'bx) fout = fout + 1; end
+              $display("fout %0d stand %0d", fout, a4); end endmodule\n"""
+        with tempfile.TemporaryDirectory() as t:
+            open(t + "/a.sv", "w").write(mod.replace("NAAM", "oud") + z.herstel("rtl/memory/l1_dcache.sv", mod.replace("NAAM", "nieuw")) + tb)
+            u = subprocess.run(["iverilog", "-g2012", "-o", t + "/a", t + "/a.sv"], capture_output=True, text=True); u = subprocess.run(["vvp", t + "/a"], capture_output=True, text=True).stdout if u.returncode == 0 else u.stderr
+            meld(u.startswith("fout 0 ") and "stand 0" not in u, "teller van de cache: in een keer optellen geeft bij alle 16384 invoeren, met 2 en 4 wegen, dezelfde stand (%s)" % u.strip()[:200])
     e = b"voor" + g.VOOR + b"abc\0" + g.NA + g.OUD + b"na" + g.OUD; a, k = g.ruim(e)
     meld(k == 1 and a == e.replace(g.NA + g.OUD, g.NA + g.NIEUW) and g.ruim(a) == (a, 0), "vquake_groot past alleen de voorraad aan, en maar een keer")
     if shutil.which("yasm"):

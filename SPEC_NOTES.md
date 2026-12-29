@@ -1413,7 +1413,7 @@ Wat wel werkt is de optie `-gamma 1.31` (1,7 / 1,3) van QDOS, die het palet van 
 
 ## Ronde 57: van Voodoo 1 naar Voodoo 2
 
-28 december 2026. Op verzoek van de eigenaar, in drie stappen: driehoeken opzetten in de chip, een tweede textuureenheid, en zich melden als Voodoo 2. Keuze bij het bouwen (`voodoo2`, `VOODOO2=1`); zonder die keuze blijft het een Voodoo 1.
+28 en 29 december 2026. Op verzoek van de eigenaar, in drie stappen: driehoeken opzetten in de chip, een tweede textuureenheid, en zich melden als Voodoo 2. Keuze bij het bouwen (`voodoo2`, `VOODOO2=1`); zonder die keuze blijft het een Voodoo 1.
 Alles hieronder is getoetst in simulatie, nog niet op de kaart. `[B]` = zo staat het in de Glide-bron of in MAME; een echte Voodoo 2 om op te meten is er niet.
 
 - **`pc/voodoo2_voor.sv`** staat voor zSST. Hij pakt de CMDFIFO uit (pakketten 0 tot en met 5), rekent van drie hoekpunten de beginwaarden en hellingen uit (hooguit ongeveer 130 klokken per driehoek) en geeft daarna gewone Voodoo 1-opdrachten door.
@@ -1428,3 +1428,9 @@ Alles hieronder is getoetst in simulatie, nog niet op de kaart. `[B]` = zo staat
   `glBindTexture: GL_INVALID_ENUM`, en Mesa rekent dan alles zelf uit en schrijft losse punten (geen enkele driehoek, ook niet met `-lm_4` of `-lm_a`). Van de tweede eenheid heeft GLQuake dus pas iets aan een andere OpenGL-laag.
 - **De hele pc** met de z86 (`pc/bouw_dos.sh` met `VOODOO2=1`): `pc/voodoo_demo.asm` tekent het proefbeeld van de Voodoo 1 ook op de Voodoo 2, 0 van de 288.746 zekere punten anders `[M]`; `pc/rom_proef.asm` slaagt.
 - Toetsen: `make voodoo-test` draait ook `tests/voodoo2_test.py`; met `--zsst <map>` de hele kaart, met de chip op 52 en 94 MHz.
+- **Synthese, eerste ronde** `[M]`: met alles erbij (volledige z86 op 57 MHz, Vérité, Voodoo 2, geluid) 323.860 ALM's (76%), 1.307 blokken RAM (48%) en 236 DSP's (16%); met de Voodoo 1 was het 312.486 ALM's (73%).
+  Vier plaatsingen misten de timing: -0,310 en -0,203 ns (zaad 7 en 3, nog met een oudere `voodoo2_voor.sv`), -0,059 ns (zaad 11) en -1,328 ns (zaad 13). Bij de eerste drie zat het tekort alleen in de klok van de z86,
+  op een tot drie eindpunten; de paden die we bekeken liepen allemaal naar `dirty_line_count_q` in de datacache. De Voodoo 2 haalt zijn klok in alle vier.
+- **De teller van de datacache** telde bij vier wegen twaalf bits na elkaar op. `pc/z86_herstel.py` telt nu eerst de bits en doet dan een optelling; de stand is elke klok gelijk (`tests/dos_test.py`: alle 16.384 invoeren, met 2 en 4 wegen).
+  Daarmee halen alle drie de plaatsingen de timing op 57 MHz: +0,329, +0,291 en +0,199 ns (zaad 3, 11 en 19), bij 323.796, 322.559 en 322.473 ALM's `[M]`. De beste is `verite_1768_dos19.rbf` (29 december 2026), nog niet op de kaart.
+  De hele pc met de volledige z86 en deze teller slaagt in simulatie voor `voodoo_demo.asm` (0 van de 288.746 zekere punten anders), `rom_proef.asm` en `deling.asm`.

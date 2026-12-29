@@ -6,7 +6,7 @@
 # Draaien in <uitvoermap>/run, met demo.hex erbij (python3 tools/pc_demo.py --rom demo.hex). DRADEN=6 rekent op zes kernen.
 set -e
 Z=$(cd "$1" && pwd); H=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$2/run/.build/microcode-rtl"; U=$(cd "$2" && pwd)
-cd "$Z"; python3 "$H/pc/z86_herstel.py" "$Z" "$U/herstel"; sed "s#^.*execution/ieu.sv#$U/herstel/ieu.sv#" rtl/files.f > "$U/files.f"     # fout in z86, zie z86_herstel.py
+cd "$Z"; python3 "$H/pc/z86_herstel.py" "$Z" "$U/herstel"; sed "s#^.*execution/ieu.sv#$U/herstel/ieu.sv#; s#^.*memory/l1_dcache.sv#$U/herstel/l1_dcache.sv#" rtl/files.f > "$U/files.f"     # fout in z86, zie z86_herstel.py
 cp .build/microcode-rtl/*.mem "$U/run/.build/microcode-rtl/"
 if [ "$3" = dos ]; then P=$4/rtl/pc; F=$H/fpga1768; TOP=tb_1768dos
     [ "$5" = vrt ] && MET=-DVRTPCI || MET=
