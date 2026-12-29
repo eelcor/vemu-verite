@@ -1619,3 +1619,15 @@ Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep
 - **Synthese** `[M]`, beide bij de eerste poging: 60 MHz haalt +1,185 ns, 66,7 MHz haalt +0,063 ns (hoogste klok 66,95 MHz bij 0 graden). De RISC-V houdt bij 120 MHz +0,994 ns over, de Vérité haalt 109 MHz. 77.093 ALM's, 18% van de chip.
 - **Hele bord in simulatie met 66,7 MHz** `[M]`: `riscv/proef_v2.c` slaagt met dezelfde beeldsom (34be6b37) als bij 50 MHz.
 - `VDKLOK=66666667` voor `pc/bouw_rv.sh` geeft dezelfde klok in simulatie. hvRetrace telt met de snellere klok verder door per regel; alleen Glide leest dat register `[A]`.
+- **Op de kaart** `[M]` (`verite_1768_rv3.rbf`, met geluid, `timedemo demo1`, elk een keer gemeten). Het proefprogramma slaagt met dezelfde beeldsom; de eerste start gaf 1.016 pariteitsfouten in kanaal 1, de tweede 0:
+
+| beelden per seconde | Voodoo op 50 MHz (ronde 63) | Voodoo op 66,7 MHz |
+|---|---|---|
+| 640x480 | 25,5 | **29,6** |
+| 640x480, met Vérité | 25,5 | 29,6 |
+| 640x480, zonder wachten op de terugslag | 31,5 | **39,5** |
+| 512x384 | 30,6 | **37,3** |
+| 512x384, zonder wachten op de terugslag | niet gemeten | 53,9 |
+| klein venster (`viewsize 30`), zonder wachten op de terugslag | 41,0 | 52,7 |
+
+  Zonder de terugslag is de winst 25% bij een klok die 33% sneller is. De processor wacht dan nog 9,5 van de 25,3 ms op de Voodoo; de overige 15,8 ms is hij zelf bezig.
