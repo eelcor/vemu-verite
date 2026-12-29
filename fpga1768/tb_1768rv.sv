@@ -80,12 +80,19 @@ module tb_1768rv;
 endmodule
 `ifdef PCKLOK
 // Model van de PLL uit pc/pc_pll.py: vier klokken, los van elkaar.
-module pc_pll (input wire rst, refclk, output reg locked, output reg outclk_0, outclk_1, outclk_2, outclk_3);
+module pc_pll (input wire rst, refclk, output reg locked, output reg outclk_0, outclk_1, outclk_2, outclk_3
+`ifdef VDKLOK
+    , output reg outclk_4 = 0
+`endif
+    );
     localparam real P = 500.0 / `TB_MHZ;
     initial begin locked = 0; outclk_0 = 0; outclk_1 = 0; outclk_2 = 0; outclk_3 = 0; #2000 locked = 1; end
     always #(P) outclk_0 = !outclk_0;
     always #(P * 0.9) outclk_1 = !outclk_1;
     always #(P * 0.8) outclk_2 = !outclk_2;
     always #(P * 0.7) outclk_3 = !outclk_3;
+`ifdef VDKLOK
+    always #(500_000_000.0 / `VDKLOK) outclk_4 = !outclk_4;
+`endif
 endmodule
 `endif

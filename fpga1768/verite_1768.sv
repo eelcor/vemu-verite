@@ -167,9 +167,19 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
     wire [10:0] vd_breed, vd_hoog;
     wire [7:0]  vd_be, vd_n;
 `ifdef VOODOO
+`ifdef VDKLOK                                                // een eigen klok uit de PLL (vijfde uitgang), in Hz; alleen samen met PCKLOK
+    localparam integer VDBEELD = (VTIK / 1000) * (`VDKLOK / 1000) / 100;     // klokken per beeld: de straal blijft op 60 beelden per seconde
+    wire        vd_clk;
+    reg  [2:0]  vd_ok = 0;                                   // in reset tot de PLL vast staat
+    always @(posedge clk) vd_ok <= {vd_ok[1:0], pll_ok};
+    wire        vd_rst = c_rst || !vd_ok[2];
+`else
+    localparam integer VDBEELD = VTIK / 2;
     reg         vd_clk = 0;                                  // halve klok, 50 MHz zoals de echte
     always @(posedge clk) vd_clk <= !vd_clk;
-    voodoo #(.BASIS(32'h0180_0000), .BEELD(VTIK / 2)) vdx (.clk(clk), .v_clk(vd_clk), .rst(c_rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(vd_mijn), .b_ack(vd_ack), .b_rd(vd_rd), .k_v(fout_cnt != 0), .k_d(v_q0), .k_pop(k_pop), .k_aan(k_aan),
+    wire        vd_rst = c_rst;
+`endif
+    voodoo #(.BASIS(32'h0180_0000), .BEELD(VDBEELD)) vdx (.clk(clk), .v_clk(vd_clk), .rst(vd_rst), .b_req(b_req), .b_we(b_we), .b_io(b_io), .b_addr(b_addr), .b_be(b_be), .b_wd(b_wd), .mijn(vd_mijn), .b_ack(vd_ack), .b_rd(vd_rd), .k_v(fout_cnt != 0), .k_d(v_q0), .k_pop(k_pop), .k_aan(k_aan),
         .m_req(vd_req), .m_we(vd_we), .m_addr(vd_addr), .m_be(vd_be), .m_wdata(vd_wdata), .m_gnt(vd_gnt), .m_rv(vd_rv), .m_rdata(m_rdata),
         .zicht(vd_zicht), .stap_b(vd_stap), .breed(vd_breed), .hoog(vd_hoog), .beeld_n(), .aan(vd_aan), .stop(e_bezig || e_wil), .onrust(vd_onrust), .straal_n(vd_n), .m_bezig(vd_mb), .m_wacht(vd_mw), .m_woord(vd_mn), .rij_n(vd_rij), .gam_we(vd_gwe), .gam_a(vd_ga), .gam_d(vd_gd));
 `else
@@ -337,7 +347,11 @@ module verite_1768 #(parameter OPSTART = 16, LEDTIK = 22, VTIK = 1666666, parame
     // Vier klokken: 1, 20/18, 20/16 en 20/15 keer PCHZ. Quartus toetst alleen de eerste (pc/pc.sdc); de andere zijn op eigen risico.
     wire        clk_pc, pll_ok;
     wire [3:0]  pc_klok;
-    pc_pll pcklok (.rst(rst), .refclk(clk), .locked(pll_ok), .outclk_0(pc_klok[0]), .outclk_1(pc_klok[1]), .outclk_2(pc_klok[2]), .outclk_3(pc_klok[3]));
+    pc_pll pcklok (.rst(rst), .refclk(clk), .locked(pll_ok), .outclk_0(pc_klok[0]), .outclk_1(pc_klok[1]), .outclk_2(pc_klok[2]), .outclk_3(pc_klok[3])
+`ifdef VDKLOK
+        , .outclk_4(vd_clk)
+`endif
+        );
     klokkies kiesklok (.in(pc_klok), .kies(d_stand), .uit(clk_pc));
     localparam MET_STAND = 1;
 `else

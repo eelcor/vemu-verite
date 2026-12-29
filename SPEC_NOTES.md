@@ -1612,3 +1612,10 @@ Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep
 - De processor zelf is nog 17,9 ms per beeld bezig (DOS-pc: ongeveer 21). Dat is minder winst dan verwacht; waar die tijd heen gaat is nog niet uitgezocht.
 - **De Vérité** rekent 210 muren per beeld om, maar het scheelt niets: 2,9 ms voor de muren met, 2,8 ms zonder. Net als in ronde 61 eet het heen en weer brengen van de woorden de winst op.
 - Beeld, geluid, menu, nieuw spel en lopen werken via de livepagina.
+
+## Ronde 64: een eigen klok voor de Voodoo 2
+
+- De Voodoo liep op de halve klok van de chip (50 MHz). Met `deler=` bij `pc/quartus_rv.py` en `pc/pc_pll.py` (macro `VDKLOK`) komt zijn klok uit een vijfde uitgang van de PLL. De overgangen in `pc/voodoo_host.sv` waren al voor losse klokken gemaakt. De beeldstraal schaalt mee, dus de beeldwissel blijft op 60 keer per seconde.
+- **Synthese** `[M]`, beide bij de eerste poging: 60 MHz haalt +1,185 ns, 66,7 MHz haalt +0,063 ns (hoogste klok 66,95 MHz bij 0 graden). De RISC-V houdt bij 120 MHz +0,994 ns over, de Vérité haalt 109 MHz. 77.093 ALM's, 18% van de chip.
+- **Hele bord in simulatie met 66,7 MHz** `[M]`: `riscv/proef_v2.c` slaagt met dezelfde beeldsom (34be6b37) als bij 50 MHz.
+- `VDKLOK=66666667` voor `pc/bouw_rv.sh` geeft dezelfde klok in simulatie. hvRetrace telt met de snellere klok verder door per regel; alleen Glide leest dat register `[A]`.

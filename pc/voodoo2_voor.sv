@@ -282,7 +282,7 @@ module voodoo2_voor (
 
     // ------------------------------------------------------------ besturing en pakketten
     wire  [23:0] rij_na = {rijreg[0][11:0], 12'd0} + {6'd0, i_addr[17:2], 2'd0};
-    // plaats binnen de regel in tikken van 50 MHz; een regel van 640x480 duurt er 793, bijna gelijk aan zijn 800 punten [A]
+    // plaats binnen de regel in tikken van 50 MHz; een regel van 640x480 duurt er 793, bijna gelijk aan zijn 800 punten [A]. Met een snellere klok (VDKLOK) zijn het er meer; alleen Glide leest dit
     reg   [10:0] straal_x; reg [11:0] lijn_v;
     always @(posedge clk) begin lijn_v <= lijn; straal_x <= lijn != lijn_v ? 11'd0 : &straal_x ? straal_x : straal_x + 11'd1; if (!rst_n) straal_x <= 0; end
     always @(posedge clk) begin
