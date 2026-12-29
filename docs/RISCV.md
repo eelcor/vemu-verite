@@ -7,7 +7,18 @@ broncode is openbaar. Dit onderdeel onderzoekt daarom een andere machine: een kl
 
 *GLQuake op 640x480. Het spel draait op een RISC-V in QEMU, het beeld is getekend door Renditions eigen GL-microcode op `vemu`.*
 
-**Stand van zaken:** er is een bordontwerp met een RISC-V op 120 MHz dat de timing haalt en 9% van de FPGA gebruikt. Het hele bord werkt in simulatie, met toetsen en geluid. Op de kaart is het nog niet gemeten.
+**Stand van zaken:** het draait op de FPGA-kaart en is speelbaar, met geluid en toetsen via de browser. De RISC-V loopt op 120 MHz en het hele ontwerp gebruikt 9% van de FPGA.
+
+![GLQuake op de FPGA-kaart, met een RISC-V als processor](schermen/quake_riscv_kaart.jpg)
+
+*Rechtstreeks van de kaart, 512x384.*
+
+| `timedemo demo1`, beelden per seconde `[M]` | 320x200 | 512x384 | 640x480 |
+|---|---|---|---|
+| DOS-pc (x86 op 76 MHz) met de Vérité | 29,7 | 22,4 | 15,9 |
+| RISC-V op 120 MHz met de Vérité | **46,4** | **24,9** | **16,6** |
+
+Op de hogere resoluties is de Vérité de rem. Wat hieronder staat is het onderzoek dat eraan voorafging; de schattingen daarin zijn van voor deze meting.
 
 ## Wat er uit kwam
 

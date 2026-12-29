@@ -1574,5 +1574,15 @@ Vier metingen (hele beeld en klein venster, voor en na ronde 59) geven per groep
 - **GLQuake op dat gesimuleerde bord** `[M]`: start, leest `pak0.pak` en tekent. De opdrachten voor de Vérité zijn daar opgevangen en met de echte GL-microcode in vemu tot beeld gemaakt.
 - **Fout in de tekenlaag hersteld**: `gl_verite.c` gebruikte `~0` voor "nog geen kleur gestuurd", en dat is ook gewoon wit. Wit als eerste kleur van een beeld werd dus niet verstuurd. Daardoor bleef het laadscherm zwart zolang Quake nog op vermenigvuldigen stond; de DOS-versie had dezelfde fout. Toets in `tests/glqv_test.py`.
 - **Kleine C-bibliotheek**: `malloc` en `free` geven geheugen nu echt terug; de vorige versie gaf alleen uit.
-- **Nog niet gemeten**: het echte aantal beelden per seconde. Dat kan pas op de kaart. In simulatie duurt een milliseconde ongeveer een seconde.
+- **Op de kaart** `[M]` (`verite_1768_rv1.rbf`, 120 MHz, met geluid, `timedemo demo1`, 969 beelden, elk een keer gemeten). Het proefprogramma slaagt er helemaal. Links dezelfde tekenlaag op de DOS-pc (stand 3, z86 op 76 MHz, ronde 56):
+
+| Beeld | DOS-pc | RISC-V | keer dat de FIFO vol was, per beeld | keer op een beeld gewacht, per beeld |
+|---|---|---|---|---|
+| 320x200 | 29,7 | **46,4** | 461 | 8.332 |
+| 512x384 | 22,4 | **24,9** | 34.708 | 82.563 |
+| 640x480 | 15,9 | **16,6** | 89.617 | 147.854 |
+
+  Op 512 en 640 breed wacht de processor vooral op de Vérité; sneller rekenen helpt daar bijna niet. De schatting vooraf van rond 28 op 640x480 was te hoog: die ging uit van geheugen dat meteen antwoordt.
+  De eerste start na het laden gaf 11 pariteitsfouten in kanaal 1, de tweede 0. Dat past bij geheugen dat nog nooit beschreven is, zoals in ronde 57 `[A]`.
+  Demo's, menu, een nieuw spel, lopen, geluid en opnieuw starten werken via de livepagina.
 - Toetsen: `make riscv-test` (met `tests/rv_test.py`); het hele bord met `pc/bouw_rv.sh` en `rv_test.py --bord`.
