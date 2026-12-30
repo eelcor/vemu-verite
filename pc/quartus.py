@@ -32,7 +32,7 @@ os.makedirs(f"{uit}/rtl"); os.makedirs(f"{uit}/pc")
 for f in glob.glob(f"{R}/rtl/*.sv"): shutil.copy(f, f"{uit}/rtl")
 EIGEN = ("ide_schijf.sv", "toetsenbord.sv", "vga.sv", "pc_dos.sv") + (("vrt_host.sv",) if vrt else ()) + (("klokkies.sv",) if klok else ()) + (("voodoo_host.sv", "voodoo.sv") if voodoo else ()) + (("voodoo2_voor.sv",) if voodoo2 else ()) + (("geluid.sv",) if geluid else ()) if chipset else ("pc_klein.sv", "vrt_host.sv")
 for f in EIGEN + ("pc.sdc",): shutil.copy(f"{R}/pc/{f}", f"{uit}/pc")
-shutil.copy(f"{R}/pc/draai.sh", uit); os.chmod(f"{uit}/draai.sh", 0o755)
+shutil.copy(f"{R}/pc/draai.sh", uit); os.chmod(f"{uit}/draai.sh", 0o755); shutil.copy(f"{R}/pc/bewaakt.sh", uit)
 for f in glob.glob(f"{R}/fpga1768/*.*"):
     if os.path.isfile(f): shutil.copy(f, uit)
 if chipset:

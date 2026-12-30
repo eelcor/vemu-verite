@@ -34,7 +34,7 @@ StateData en StepRISC, loslaten, en daarna alleen nog de FIFO vullen, op Status 
 | `pc_pll.py` | laat Quartus de PLL voor de eigen processorklok maken: `pc_pll.py <map met quartus> <project>/ip <MHz>`; nodig bij `klok=`. Maakt ook drie snellere klokken (1,11, 1,25 en 1,33 keer), te kiezen met `tools/dos1768.py ... --stand 1` tot `3`; die toetst Quartus niet |
 | `klokkies.sv`, `tb_klok.sv` | kiest een van de vier klokken zonder halve pulsen, met toets |
 | `pc_rv.sv`, `rv_brug.sv`, `quartus_rv.py`, `bouw_rv.sh` | een RISC-V op de plaats van de DOS-pc; zie [docs/RISCV.md](../docs/RISCV.md) |
-| `quartus.py`, `pc.sdc`, `draai.sh` | Quartus-project voor de 1768, en het script dat alle stappen draait |
+| `quartus.py`, `pc.sdc`, `draai.sh`, `bewaakt.sh` | Quartus-project voor de 1768, het script dat alle stappen draait, en de bewaking tegen vastlopers |
 
 ## Proberen
 
@@ -61,6 +61,9 @@ later juist altijd behalve in seconde 0 tot 10. Tot aan de fout leest een misluk
 licentieserver. Het lijkt dus een interne controle van Quartus op de klok; waarom die soms afkeurt, is onbekend. Een stap die eenmaal loopt, heeft er geen last van.
 `draai.sh` probeert het bij die melding na 2 seconden opnieuw en stopt bij elke andere fout. Blijft Quartus daar hangen (twee minuten bijna geen rekentijd en geen
 nieuwe regels in het logboek), dan stopt het script die stap met zijn hulpprocessen en begint het hem opnieuw.
+Dat doet `bewaakt.sh`, en dat werkt om elke stap heen, ook om het maken van de geheugenregelaar en de PLL (`bewaakt.sh ip.log python3 ddr4_ip.py ...`). Na acht keer
+hangen geeft het op en komt er `MISLUKT` in `stand.txt`. `tools/bouwwacht.sh <machine> <map>` wacht op afstand op een bouw en stopt met `ALARM` als er iets mislukt of als er
+drie minuten geen teken van leven is, ook als de bewaking zelf weg is. Toetsen: `tests/bewaakt_test.sh` (Linux).
 
 Dit is geen gewone pc: er is geen BIOS, schijf of interrupt. Het toetsenbord zit op poort 60 en 64, zonder interrupt.
 

@@ -17,7 +17,7 @@ for f in glob.glob(R + "/rtl/*.sv"): shutil.copy(f, uit + "/rtl")
 for f in EIGEN + ("pc_pll.py",): shutil.copy(R + "/pc/" + f, uit + "/pc")
 for f in glob.glob(R + "/fpga1768/*.*"):
     if os.path.isfile(f): shutil.copy(f, uit)
-shutil.copy(R + "/pc/draai.sh", uit); os.chmod(uit + "/draai.sh", 0o755)
+shutil.copy(R + "/pc/draai.sh", uit); os.chmod(uit + "/draai.sh", 0o755); shutil.copy(R + "/pc/bewaakt.sh", uit)
 open(uit + "/pc/pc.sdc", "w").write("""# eigen klok van de RISC-V, los van die van de chip
 derive_pll_clocks
 set_clock_groups -asynchronous -group [get_clocks {pcklok|*outclk*}]
