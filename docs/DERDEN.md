@@ -22,6 +22,7 @@ De herstelscripts noemen steeds een paar regels uit het origineel om de plek te 
 | Quake, vQuake en QDOS, uit eigen exemplaren | op het schijfbeeld, met `tools/dos.py zet` |
 | Microcode uit de driver van Rendition (`V20002D.UC`, `V2000GL.UC`) | `drv/`, nodig voor `uc2d_demo.py` en `ucgl_demo.py`, en `V2000GL.UC` voor GLQuake (RISC-V en DOS) |
 | [Quake](https://github.com/id-Software/Quake) als bron (id Software, GPL-2.0-or-later) en een eigen `pak0.pak`, voor de RISC-V- en de DOS-versie | `riscv/bron/quake` en `riscv/uit/` |
+| Het taalmodel `tinystories-15m.trit` en `logits.bin` uit [trit](https://github.com/AutumnTrace/trit) (gewichten: CDLA-Sharing-1.0) | `bitnet/model/` |
 | QEMU 11.0.0 als bron, voor de Vérité en de Voodoo als PCI-kaart in QEMU | `pc/dos/qemu/` |
 
 Geen van deze bestanden zit in git; `.gitignore` houdt de mappen buiten. `tools/vquake_groot.py`, `tools/vquake_snel.py` en `tools/uc_patch.py` passen alleen je eigen lokale kopie aan. Verspreid het resultaat niet.

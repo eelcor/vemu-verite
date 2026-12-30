@@ -90,7 +90,8 @@ Drivers, BIOS'en, spellen en kant-en-klare FPGA-bestanden zitten er niet bij. Wa
 | [fpga1768/README.md](fpga1768/README.md) | het bordontwerp: DDR4, JTAG, JPEG-encoder, synthese |
 | [docs/DOS_PLAN.md](docs/DOS_PLAN.md) en [docs/PC_PLAN.md](docs/PC_PLAN.md) | de plannen, met uitkomsten per stap; Windows 95 is nog een doel |
 | [docs/LOGBOEK_VQUAKE.md](docs/LOGBOEK_VQUAKE.md) | hoe vQuake aan de praat kwam, inclusief een fout in de processor |
-| [docs/BITNET_ONDERZOEK.md](docs/BITNET_ONDERZOEK.md) | verkenning: kan er een klein taalmodel (BitNet) op dezelfde kaart draaien? Berekend, nog niet gebouwd; rekenmodel in `tools/bitnet_model.py` |
+| [docs/BITNET_ONDERZOEK.md](docs/BITNET_ONDERZOEK.md) | een ternair taalmodel (BitNet) op dezelfde kaart: het kleine model `trit` schrijft er ruim 3.800 tokens per seconde; de grote modellen zijn doorgerekend met `tools/bitnet_model.py` |
+| [bitnet/README.md](bitnet/README.md) | de code van dat taalmodel: in C, in SystemVerilog, het bordontwerp en de livepagina |
 | [docs/VERGELIJKING.md](docs/VERGELIJKING.md) | onze snelheid naast die van echte kaarten, met bronnen |
 | [docs/RISCV.md](docs/RISCV.md) | Quake op een RISC-V met de Vérité, zonder x86 en zonder DOS |
 | [docs/KOPPELING.md](docs/KOPPELING.md) | de Vérité als rekenaar voor de Voodoo, met metingen en een vergelijking met de GeForce 256 |

@@ -7,9 +7,10 @@
 
 Alleen Python 3, geen modellen en geen andere bestanden nodig. Het is een schatting, geen simulatie: per token worden de stappen (ternaire
 matrices, uitvoerlaag, attention, vaste kosten per laag) opgeteld, en elke stap duurt zo lang als het traagste van geheugen en rekenwerk.
-Verloren tijd tussen de stappen zit er niet in; echte ontwerpen halen 60 tot 80% van zo'n berekening (zie --toets). [A] = aanname.
+De ternaire matrices tellen met de klokslagen die de rekenrij in simulatie nodig heeft. Verloren tijd tussen de stappen zit er niet in; echte ontwerpen halen 60 tot 80% van zo'n berekening (zie --toets). [A] = aanname.
 """
 import argparse
+import functools
 import sys
 from collections import namedtuple
 
@@ -27,8 +28,8 @@ KABEL = 1.668e6                              # [M] bytes per seconde over JTAG o
 KLOK = 200e6
 EENHEDEN = 4096                              # ternaire eenheden (kies +x, -x of 0 en tel op), samen voor alle stromen
 MACS = 512                                   # vermenigvuldigers van 8x8 voor attention en uitvoerlaag, twee per DSP
-VAST = 4000                                  # klokslagen per laag en per stroom: normalisatie, RoPE, activatie, vullen en legen van de pijplijn
-ALM_PER_EENHEID = 25                         # het open KV260-ontwerp gebruikt 4.179 LUT's voor 80 gewichten en 2 stromen: 26 per eenheid
+VAST = 4000                                  # klokslagen per laag en per stroom: normalisatie, RoPE, activatie; de pijplijn van de rekenrij zit in matrix_klokken
+ALM_PER_EENHEID = 34.5                       # [M] Quartus, bitnet/proef_quartus.py: 143.563 ALM's voor 4.160 eenheden, 35.853 voor 1.040
 PRAKTIJK = (0.6, 0.8)                        # echte ontwerpen tegen deze berekening: twee metingen (0,65 en 0,79), korte context
 TRIT = 1.6                                   # bits per gewicht: vijf in een byte (3^5 = 243)
 
@@ -51,6 +52,24 @@ def trits(m):
 
 def bits(m):
     return TRIT + (16.0 / m.schaal if m.schaal else 0)          # bij Bonsai een schaal van 16 bits per groep
+
+
+def matrix_klokken(rij, kol, banen, bytes_):
+    """Klokslagen van bitnet/rtl/rekenrij.sv voor een matrix, van start tot de laatste uitkomst. [M] gelijk aan de simulatie (bitnet/rtl_toets.py)."""
+    n = 5 * bytes_
+    return -(-rij // banen) * -(-kol // n) + (n - 1).bit_length() + 4
+
+
+def maten(m):
+    """(rij, kol) van de ternaire matrices in een laag: q, k, v, o en de FFN. Een laag met weggesneden neuronen telt als een volle."""
+    return [(m.d, m.d), (m.kv, m.d), (m.kv, m.d), (m.d, m.d)] + [(m.ffn, m.d)] * (m.ffn_n - 1) + [(m.d, m.ffn)]
+
+
+@functools.lru_cache(None)
+def indeling(m, eenheden):
+    """Beste verdeling van de eenheden: (klokslagen per laag, banen, bytes per baan). Rijen en kolommen die niet precies passen kosten tijd.
+    Een baan is minstens 4 bytes breed [A]: bij smallere banen kosten de sommen en de uitvoer te veel ruimte."""
+    return min((sum(matrix_klokken(r, k, eenheden // (5 * b), b) for r, k in maten(m)), eenheden // (5 * b), b) for b in range(min(4, eenheden // 5), min(eenheden // 5, 256) + 1))
 
 
 def hoofd(m, soort=None):
@@ -86,7 +105,7 @@ def reken(m, context=512, stromen=1, eenheden=EENHEDEN, klok=KLOK, band=DDR, kvb
     s, kvband = stromen, kvband or band
     hb, ht, hm = hoofd(m, soort)
     stap = {
-        "lagen": (trits(m) * bits(m) / 8 / band, s * trits(m) / (eenheden * klok)),
+        "lagen": (trits(m) * bits(m) / 8 / band, s * m.lagen * indeling(m, eenheden)[0] / klok),
         "uitvoer": (hb / band, s * (ht / (eenheden * klok) + hm / (macs * klok))),
         # elke query (d breed) langs alle sleutels, en alle waarden gewogen opgeteld
         "attention": (s * kv_bytes(m, context) / kvband, s * 2 * m.d * m.lagen * context / (macs * klok)),
@@ -139,7 +158,7 @@ def tabellen():
                                                         for s in ("bf16", "int8", "voorselectie")])
     print("BitNet 2B4T, context 512: tokens/s bij aantal eenheden en bandbreedte")
     banden = (("64-bits poort, 0,8 GB/s", 0.8e9), ("1 kanaal", DDR / 2), ("2 kanalen", DDR))
-    tabel(("eenheden", "ALM's [A]") + tuple(b[0] for b in banden),
+    tabel(("eenheden", "ALM's") + tuple(b[0] for b in banden),
           [(n, nl(n * ALM_PER_EENHEID, 0)) + tuple(nl(reken(m, 512, eenheden=n, band=b)["tps"]) for _, b in banden) for n in (128, 512, 1024, 4096, 8192)])
     print("BitNet 2B4T, context 512: meer gesprekken tegelijk")
     tabel(("gesprekken", "samen, tokens/s", "per gesprek", "rem"),
@@ -154,9 +173,9 @@ def tabellen():
     print("trit 15,7M: snelheid")
     rij = []
     for naam, c, kvb in (("alles op de chip", 128, b[2] * 5 * KLOK), ("KV-cache in DDR4", 512, DDR)):
-        for n in (1024, 4096):
+        for n in (1040, 4160):                              # 16 en 64 banen van 13 bytes: passen goed bij 384 breed
             r = chip(m, c, n, kvb)
-            rij.append((naam, c, n, nl(r["totaal"] * 1e6), nl(r["tps"], 0), "%s tot %s" % tuple(nl(r["tps"] * p, 0) for p in PRAKTIJK), rem(r)))
+            rij.append((naam, c, "%d (%d x %d bytes)" % ((n,) + indeling(m, n)[1:]), nl(r["totaal"] * 1e6), nl(r["tps"], 0), "%s tot %s" % tuple(nl(r["tps"] * p, 0) for p in PRAKTIJK), rem(r)))
     tabel(("opzet", "context", "eenheden", "us per token", "tokens/s berekend", "in de praktijk [A]", "rem"), rij)
 
 
@@ -194,6 +213,10 @@ def toets():
     for wat, gemeten, x in (("PENSA, Alveo U50, context 128", 37.15, pensa), ("KV260, korte context", 16.78, kria)):
         ok = PRAKTIJK[0] <= gemeten / x <= PRAKTIJK[1]; fout += not ok
         print("%-4s %s: gemeten %.2f, berekend %.2f, deel %.2f" % ("goed" if ok else "FOUT", wat, gemeten, x, gemeten / x))
+    # de rekenrij, tegen klokslagen uit de simulatie (python3 bitnet/rtl_toets.py)
+    for a, doel in (((1, 1, 4, 13), 12), ((5, 66, 4, 13), 15), ((384, 384, 4, 13), 587), ((100, 1536, 4, 13), 611)):
+        klopt("rekenrij: matrix %dx%d op %d banen van %d bytes, klokslagen" % a, matrix_klokken(*a), doel, 0)
+    klopt("maten per laag tellen op tot alle ternaire gewichten", max(abs(x.lagen * sum(r * k for r, k in maten(x)) / trits(x) - 1) for x in MODELLEN.values()), 0, 0)
     # eigenschappen van het rekenmodel zelf
     r = reken(b)
     klopt("stappen tellen op tot het totaal", sum(r["tijd"].values()), r["totaal"], 1e-12)

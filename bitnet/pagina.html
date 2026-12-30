@@ -1,0 +1,43 @@
+<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>trit op de 1768</title>
+<style>
+:root{--vlak:#f4f5f1;--inkt:#1d2420;--stil:#5c6860;--lijn:#cdd3cb;--veld:#fff;--nadruk:#0b6b4f;--op:#fff;--fout:#a3271b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--vlak:#141916;--inkt:#e6ebe6;--stil:#98a59c;--lijn:#36403a;--veld:#1c231f;--nadruk:#5fd0a5;--op:#0c1511;--fout:#ff9384}}
+*{box-sizing:border-box}body{margin:0;background:var(--vlak);color:var(--inkt);font:16px/1.5 system-ui,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem}h1{font-size:1.25rem;margin:0}p{margin:.25rem 0}.stil{color:var(--stil);font-size:.9rem}
+label{display:block;margin:1.5rem 0 .4rem;font-weight:600}
+textarea{width:100%;min-height:5.5rem;resize:vertical;font:1.125rem/1.5 Georgia,serif;color:inherit;background:var(--veld);border:1px solid var(--lijn);border-radius:6px;padding:.7rem .8rem}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--lijn);border-radius:6px;padding:.55rem .9rem;min-height:44px;cursor:pointer;text-align:left}
+button.hoofd{background:var(--nadruk);border-color:var(--nadruk);color:var(--op);font-weight:600}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--nadruk);outline-offset:2px}.rij{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+#fout{color:var(--fout);min-height:1.5em}#fout:empty{display:none}
+article{border-top:1px solid var(--lijn);padding:1.5rem 0}.verhaal{font:1.25rem/1.65 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 1rem}
+.verhaal b{font-weight:400;color:var(--nadruk)}.verhaal span{cursor:pointer;border-radius:3px}@media(hover:hover){.verhaal span:hover{background:var(--lijn)}}
+.cijfers{font-variant-numeric:tabular-nums}.cijfers strong{font-size:1.1rem}
+</style>
+<main>
+<h1>trit op de 1768</h1>
+<p class="stil">Een taalmodel van 15 miljoen gewichten, helemaal in de chip. Het kent alleen Engelse kinderverhaaltjes.</p>
+<form id="f"><label for="b">Begin van het verhaal, in het Engels</label>
+<textarea id="b" maxlength="2000" autocapitalize="sentences">Once upon a time</textarea>
+<div class="rij"><button class="hoofd" id="s">Schrijf verder</button></div></form>
+<div class="rij" id="v"></div><p id="fout" role="alert"></p>
+<div id="uit" aria-live="polite"></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),b=$('b'),s=$('s'),getal=(x,n=0)=>x.toLocaleString('nl-NL',{minimumFractionDigits:n,maximumFractionDigits:n});
+for(const t of['The dragon was sad because','Tom and Lily went to the park. They saw a big','The little robot wanted to','One night, the moon']){const k=document.createElement('button');k.type='button';k.textContent=t;k.onclick=()=>{b.value=t;schrijf()};$('v').append(k)}
+async function vraag(pad,d){const r=await fetch(pad,{method:'POST',body:d});if(!r.ok)throw 0;return r.json()}
+const el=(t,k,x)=>{const e=document.createElement(t);if(k)e.className=k;if(x!=null)e.textContent=x;return e};
+async function schrijf(){if(s.disabled)return;s.disabled=true;s.textContent='De kaart schrijft…';$('fout').textContent='';
+try{const r=await vraag('schrijf',b.value);if(r.fout)$('fout').textContent=r.fout;else toon(r)}catch{$('fout').textContent='Geen verbinding met trit1768.py. Draait het programma nog?'}
+s.disabled=false;s.textContent='Schrijf verder'}
+function toon(r){const a=el('article'),p=el('p','verhaal');p.append(el('b','',r.begin));let tot=r.begin;
+for(const x of r.stukken){tot+=x;const e=el('span','',x),hier=tot;e.onclick=()=>{b.value=hier;b.focus();b.setSelectionRange(hier.length,hier.length);b.scrollTop=b.scrollHeight;b.scrollIntoView({block:'center'})};p.append(e)}
+const c=el('p','cijfers');c.append(el('strong','',getal(r.tps)+' tokens per seconde'),`: ${r.geschreven} tokens in ${getal(r.ms,1)} ms op ${getal(r.mhz)} MHz`);
+a.append(p,c);if(!r.af)a.append(el('p','stil',`Afgekapt: er passen ${r.ctx} tokens in het geheugen van het model.`));if(r.vlag)a.append(el('p','stil','De kaart meldde een rekenfout bij dit verhaal.'));
+a.append(el('p','stil','Tik op een woord om het verhaal daar af te breken en er zelf iets anders achter te zetten.'));
+const d=el('div','rij'),k=el('button','','Vergelijk met C'),m=el('span','stil');m.setAttribute('role','status');m.style.alignSelf='center';k.onclick=async()=>{k.disabled=true;m.textContent='De computer rekent hetzelfde na…';
+try{const t=await vraag('toets',String(r.nr));m.textContent=t.fout||(t.anders?`${t.anders} van de ${t.tokens} tokens zijn anders dan in C.`:`Alle ${getal(t.tokens*t.uitkomsten)} uitkomsten zijn gelijk aan C.`)}catch{m.textContent='Geen verbinding met trit1768.py.'}k.disabled=false};
+d.append(k,m);a.append(d);$('uit').prepend(a);while($('uit').children.length>20)$('uit').lastChild.remove()}
+$('f').onsubmit=q=>{q.preventDefault();b.blur();schrijf()};b.onkeydown=q=>{if(q.key=='Enter'&&(q.metaKey||q.ctrlKey)){q.preventDefault();schrijf()}};
+</script></html>

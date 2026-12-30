@@ -102,7 +102,9 @@ static uint64_t brug_st(uint64_t n) {
     for (int i = 0; i < 8; i++) v |= (uint64_t)b[i] << 8 * i;
     return v;
 }
-static void brug_begin(void) { ir_nu = 0; if (brug_st(0) != 0x5652543131373638ull) stop("het ontwerp verite_1768 staat niet op de kaart"); fprintf(stderr, "brug gevonden\n"); }
+static void brug_begin(void) { ir_nu = 0; uint64_t naam = brug_st(0);
+    if (naam != 0x5652543131373638ull && naam != 0x4444524D4554454Eull && naam != 0x5452495431373638ull) stop("er staat geen ontwerp met onze brug op de kaart (verite_1768, meting_1768 of trit_1768)");
+    fprintf(stderr, "brug gevonden\n"); }
 
 static void haal_blok(uint64_t a, uint8_t *b, size_t n) { if (n) { brug_op(1, a); brug_ir(0x00C); lees_dr(b, (n + 7) & ~(size_t)7); } }
 

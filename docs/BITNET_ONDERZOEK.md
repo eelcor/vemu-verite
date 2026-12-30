@@ -1,6 +1,6 @@
 # Een BitNet-taalmodel op de 1768: kan dat?
 
-Verkenning van 29 december 2026: opzoeken en rekenen, nog geen RTL, geen synthese en niets op de kaart. `[M]` = gemeten in dit project, `[B]` = uit een bron, `[A]` = aanname.
+Verkenning van 29 en 30 december 2026, en wat ervan gebouwd is. Het kleine model `trit` draait helemaal op de kaart (hoofdstuk 11). Hoofdstuk 8 beschrijft de versie in C met alleen gehele getallen, hoofdstuk 9 de ternaire rekenrij en hoofdstuk 10 de lezer voor het DDR4, met de op de kaart gemeten bandbreedte. De grote modellen zijn alleen doorgerekend. `[M]` = gemeten in dit project, `[B]` = uit een bron, `[A]` = aanname.
 Wat uit een formule volgt heet "berekend"; het rekenmodel staat in `tools/bitnet_model.py` (`--toets` voor de zelfcontrole).
 
 **In het kort:** ja, het kan. Een model van 2 miljard gewichten past in het DDR4 en haalt naar schatting 38 tot 51 tokens per seconde. Het geheugen is daar de rem, niet de rekenkracht.
@@ -57,10 +57,11 @@ Uit `fpga1768/ddr4_ip.py`: twee kanalen DDR4-2133 met elk 72 datalijnen, en een 
 |---|---|---|
 | Piek, 72 lijnen (berekend) | 19,2 GB/s | 38,4 GB/s |
 | Piek, 64 lijnen (berekend) | 17,1 GB/s | 34,1 GB/s |
+| **Zelf gemeten, 64 lijnen, achter elkaar lezen `[M]`** (hoofdstuk 10) | 16,4 GB/s | **32,7 GB/s** |
 | Haalbaar achter elkaar, 72 lijnen, [door derden gemeten](https://github.com/chdxD1/catapult-v3-smartnic-fpga) op een verwante Catapult v3 `[B]` | 18,3 GB/s | niet gemeten |
-| Aangehouden, 64 lijnen, zelfde 95% `[A]` | 16,3 GB/s | **32,5 GB/s** |
+| Aangehouden in het rekenmodel, 64 lijnen, zelfde 95% | 16,3 GB/s | 32,5 GB/s |
 
-- **Zelf gemeten is alleen de juistheid, niet de snelheid** `[M]`: beide kanalen kalibreren, en 256 blokjes van 4 KB per kanaal zijn foutloos (ronde 24). De bandbreedte op onze kaart is de belangrijkste onbekende.
+- **De aanname klopt** `[M]`: gemeten is 32,7 GB/s, een half procent meer dan het rekenmodel aanhoudt.
 - **`ddr4_mem.sv` is hiervoor niet bruikbaar.** De poort is 64 bits op 100 MHz, dus nooit meer dan 0,8 GB/s, en hij wacht bij elke misser op één regel van 256 bytes. Daarmee zou 2B4T op hooguit 1,6 tokens per seconde komen (berekend).
   Nodig is een lezer die lange, opeenvolgende stukken rechtstreeks bij de regelaar opvraagt. De gewichten liggen op volgorde, dus dat is een eenvoudig patroon.
 - **Laden over de kabel** gaat met 1668 KB/s op 15 MHz `[M]`: het kleine model in 3 seconden, Bonsai 1,7B in 4 minuten, 2B4T in 8 minuten, Bonsai 8B in ongeveer 18 (berekend). Dat hoeft één keer per sessie, maar na het laden van een ander FPGA-ontwerp opnieuw,
@@ -69,8 +70,8 @@ Uit `fpga1768/ddr4_ip.py`: twee kanalen DDR4-2133 met elk 72 datalijnen, en een 
 
 ## 4. Rekenmodel
 
-Per token komen alle gewichten één keer langs. Elke stap duurt zo lang als het traagste van geheugen en rekenwerk; de stappen worden opgeteld. Aangenomen `[A]`: 200 MHz, 4.096 ternaire eenheden, 512 vermenigvuldigers van 8x8 bits,
-KV-cache in int8, 4.000 klokslagen per laag voor de rest, en 25 ALM's per ternaire eenheid.
+Per token komen alle gewichten één keer langs. Elke stap duurt zo lang als het traagste van geheugen en rekenwerk; de stappen worden opgeteld. De ternaire matrices tellen met het aantal klokslagen dat de rekenrij in simulatie nodig heeft (hoofdstuk 9). Aangenomen `[A]`: 200 MHz, 4.096 ternaire eenheden, 512 vermenigvuldigers van 8x8 bits,
+KV-cache in int8, 4.000 klokslagen per laag voor de rest, en 34,5 ALM's per ternaire eenheid `[M]` (hoofdstuk 9).
 
 **Uit DDR4, één gesprek** (milliseconden per token)
 
@@ -88,14 +89,14 @@ Bij context 2048 haalt PENSA nog maar 41%; de getallen voor lange gesprekken zij
 
 **Geheugen of rekenwerk?** 2B4T bij context 512, tokens/s berekend:
 
-| Ternaire eenheden | ALM's `[A]` | poort van 0,8 GB/s | 1 kanaal | 2 kanalen |
+| Ternaire eenheden | ALM's | poort van 0,8 GB/s | 1 kanaal | 2 kanalen |
 |---|---|---|---|---|
-| 128 | 3.200 | 1,6 | 10,4 | 10,5 |
-| 512 | 12.800 | 1,6 | 31,7 | 40,1 |
-| 1.024 | 25.600 | 1,6 | 31,7 | **61,7** |
-| 4.096 | 102.400 | 1,6 | 31,7 | 61,7 |
+| 128 | 4.416 | 1,6 | 10,2 | 10,2 |
+| 512 | 17.664 | 1,6 | 31,7 | 39,7 |
+| 1.024 | 35.328 | 1,6 | 31,7 | **61,7** |
+| 4.096 | 141.312 | 1,6 | 31,7 | 61,7 |
 
-Vanaf ongeveer 1.000 eenheden (6% van de chip) is het DDR4 de rem, en meer rekenwerk helpt een enkel gesprek niet. De grote chip helpt pas als één keer lezen voor meer tokens telt:
+Vanaf ongeveer 1.000 eenheden (8% van de chip) is het DDR4 de rem, en meer rekenwerk helpt een enkel gesprek niet. De grote chip helpt pas als één keer lezen voor meer tokens telt:
 
 - **De vraag inlezen:** alle woorden zijn dan al bekend, dus kunnen er meer tegelijk door. De KV260 doet dat al (28,8 tegen 16,8 tokens/s `[B]`).
 - **Meer gesprekken tegelijk:** met vier gesprekken 197 tokens/s samen, 49 per gesprek (berekend). Ook goed voor een paar antwoorden naast elkaar.
@@ -117,9 +118,9 @@ Vanaf ongeveer 1.000 eenheden (6% van de chip) is het DDR4 de rem, en meer reken
 
 | Opzet | Eenheden | µs per token | tokens/s berekend | verwacht `[A]` |
 |---|---|---|---|---|
-| Alles op de chip, context 128 | 1.024 | 132 | 7.567 | 4.500 tot 6.100 |
-| Alles op de chip, context 128 | 4.096 | 80 | 12.450 | 7.500 tot 10.000 |
-| KV-cache in DDR4, context 512 | 1.024 | 221 | 4.521 | 2.700 tot 3.600 |
+| Alles op de chip, context 128 | 1.040 | 135 | 7.418 | 4.500 tot 5.900 |
+| Alles op de chip, context 128 | 4.160 | 83 | 12.054 | 7.200 tot 9.600 |
+| KV-cache in DDR4, context 512 | 1.040 | 224 | 4.468 | 2.700 tot 3.600 |
 
 Hier tellen juist het rekenwerk en de vaste kosten per laag (1.000 klokslagen `[A]`). De marge van 60 tot 80% is voor zo'n klein model niet geijkt, dus dit is een orde van grootte. Een verhaaltje van 200 tokens staat er dan binnen een tiende seconde.
 
@@ -136,7 +137,7 @@ Hier tellen juist het rekenwerk en de vaste kosten per laag (1.000 klokslagen `[
 
 | Onderdeel | Voorstel | Ruimte `[A]` |
 |---|---|---|
-| Ternaire rekenrij | 1.024 tot 4.096 keer kiezen uit +x, -x, 0, met optelboom. Een byte wordt via een tabel van 256 regels vijf keuzes. Bij Bonsai daarna één vermenigvuldiging per 128 gewichten | 26.000 tot 102.000 ALM's |
+| Ternaire rekenrij | 1.024 tot 4.096 keer kiezen uit +x, -x, 0, met optelboom. Een byte wordt via een tabel van 256 regels vijf keuzes. Bij Bonsai daarna één vermenigvuldiging per 128 gewichten | 35.000 tot 141.000 ALM's `[M]` |
 | Attention | int8 maal int8, twee per DSP; dezelfde vermenigvuldigers rekenen de voorgeselecteerde woorden precies uit | 256 DSP's, 5.000 tot 10.000 ALM's |
 | Normalisatie | kwadraten optellen, dan 1/wortel uit een tabel met een verbeterstap | 10.000 tot 20.000 ALM's, samen met softmax en activatie |
 | Softmax | exp uit een tabel in vaste komma, zoals het KV260-ontwerp; delen kan één keer aan het eind | zie boven |
@@ -144,8 +145,8 @@ Hier tellen juist het rekenwerk en de vaste kosten per laag (1.000 klokslagen `[
 | DDR4-lezers | per kanaal een rij van lange aanvragen op 266 MHz, met `klok_fifo` naar de rekenklok | klein |
 | Besturing | de RISC-V van dit project | ontwerp met Vérité en DDR4 nu: 39.761 ALM's `[M]` |
 
-Samen met het bestaande RISC-V-ontwerp blijft dat naar schatting onder de helft van de ALM's. Voor het kleine model op de chip is het blok-RAM krap (75 tot 86%); laat de videokaarten daar weg.
-De klok van 200 MHz is niet getoetst; op 150 MHz is de rij van 1.024 net iets te traag voor twee kanalen.
+Samen met het bestaande RISC-V-ontwerp blijft dat met 1.024 eenheden naar schatting onder een kwart van de ALM's, en met 4.096 rond de helft. Voor het kleine model op de chip is het blok-RAM krap (75 tot 86%); laat de videokaarten daar weg.
+De rekenrij alleen haalt 200 MHz (hoofdstuk 9); het hele ontwerp is nog niet getoetst. Op 150 MHz is de rij van 1.024 net iets te traag voor twee kanalen.
 
 **Vaste komma eerst.** Leg elke afronding eerst vast in C. Dan kunnen C en RTL bit voor bit gelijk zijn, zoals nu met vemu. Ternair maal int8 is exact; normalisatie, softmax en schalen zijn dat niet vanzelf.
 
@@ -172,12 +173,12 @@ Rekenwerk moet hij niet doen. Alleen normalisatie en activatie van 2B4T zijn al 
 | Bonsai 8B | Apple M4 Pro, GPU | 76 `[B]` |
 | Bonsai 8B | **onze kaart** | hooguit 18 (berekend) |
 | trit 15,7M | [AMD Ryzen 7 9800X3D](https://github.com/AutumnTrace/trit), één kern | 2.350 `[B]` |
-| trit 15,7M | **onze kaart**, alles op de chip | 4.500 tot 10.000 `[A]` |
+| trit 15,7M | **onze kaart**, alles op de chip | 4.500 tot 9.600 `[A]` |
 
 Voor een groot model wint de kaart dus niet: ongeveer gelijk aan gewone software op een laptop, en 2 tot 5 keer trager dan een Mac met goede software voor Bonsai 1,7B. De oorzaak is eenvoudig: de snelheid volgt de geheugenbandbreedte, en een M2 heeft ongeveer 64 GB/s `[B]` tegen onze 32,5.
 Over stroomverbruik valt nog niets te zeggen; dat van onze kaart is niet gemeten.
 
-De FPGA voegt wel iets anders toe: een ontwerp dat je helemaal zelf begrijpt en in handen hebt, vaste en voorspelbare rekentijd, en bij kleine modellen een heel korte wachttijd per token. Alleen daar is de kaart naar verwachting sneller: 2 tot 4 keer zo snel als één kern van een snelle processor, mits alles op de chip staat. Op een Mac kan stap 1 dat meten.
+De FPGA voegt wel iets anders toe: een ontwerp dat je helemaal zelf begrijpt en in handen hebt, vaste en voorspelbare rekentijd, en bij kleine modellen een heel korte wachttijd per token. Alleen daar is de kaart naar verwachting sneller: 2 tot 4 keer zo snel als één kern van een snelle processor, mits alles op de chip staat. Onze eigen C-versie haalt 713 tokens/s op één kern van een Apple M1 Max `[M]`, maar die is niet op snelheid geschreven.
 
 ## 7. Advies
 
@@ -189,11 +190,11 @@ Let op: de maker heeft neuronen zonder werk weggesneden, dus de FFN is niet in e
 
 | Stap | Wat | Toetsbaar resultaat |
 |---|---|---|
-| 1 | `trit` in C met alleen gehele getallen, op de computer. Eerst akkoord nodig voor het ophalen van de gewichten | dezelfde tekst als het origineel zonder toeval, verlies op de testverhalen hooguit 1% hoger |
+| 1 | `trit` in C met alleen gehele getallen, op de computer | **klaar**, zie hoofdstuk 8 (verlies gemeten op zelf geschreven verhalen, niet op de testverhalen) |
 | 2 | Bonsai 1,7B op de computer proberen: Nederlands, en activaties afgerond naar int8. Kan naast stap 1, ook met akkoord voor het ophalen (0,46 GB) | oordeel over een vaste lijst Nederlandse vragen, met en zonder afronding |
-| 3 | Ternaire rekenrij in SystemVerilog | bit voor bit gelijk aan C op willekeurige matrices en op echte lagen |
+| 3 | Ternaire rekenrij in SystemVerilog | **klaar in simulatie**, zie hoofdstuk 9: bit voor bit gelijk aan C op willekeurige matrices en op echte lagen. De klok is nog niet getoetst |
 | 4 | Lange lezer voor beide DDR4-kanalen, met een klein meetontwerp | eerst simulatie, dan synthese; op de kaart (met akkoord) minstens 30 GB/s samen en 0 fouten |
-| 5 | Heel `trit` in RTL: attention, normalisatie, softmax, besturing | de eerste 50 tokens in simulatie gelijk aan C |
+| 5 | Heel `trit` in RTL: attention, normalisatie, softmax, besturing | **klaar in simulatie**, zie hoofdstuk 11: een heel verhaaltje van 137 tokens gelijk aan C. Nog niet door Quartus |
 | 6 | `trit` op de kaart, met akkoord | zelfde tekst als C, en sneller dan die ene processorkern (2.350 tokens/s) |
 | 7 | Eventueel een eigen Nederlands verhaaltjesmodel met dezelfde maten | zelfde ontwerp, andere gewichten |
 | 8 | Groot model uit DDR4, bestuurd door de RISC-V | zelfde tokens als C, minstens 35 tokens/s bij een korte vraag |
@@ -204,15 +205,257 @@ Stap 4 beslist over het grote model: haalt het DDR4 maar de helft, dan halveert 
 
 ## Wat nog onzeker is
 
-- De bandbreedte van beide kanalen tegelijk op onze eigen kaart: niet gemeten.
-- De klok van de rekenrij (200 MHz) en de ruimte per eenheid (25 ALM's): afgeleid van een Xilinx-ontwerp, niet gesynthetiseerd.
+- De klok van het hele ontwerp. De rekenrij alleen haalt 200 MHz in Quartus, maar met attention, geheugen en besturing eromheen kan het lager uitvallen.
 - Lange gesprekken: het rekenmodel is daar te gunstig.
 - Of Bonsai goed Nederlands spreekt, en of hij activaties in int8 verdraagt.
 - Eigenschappen van de Arria 10 (M20K van 20.480 bits en 40 bits breed, twee vermenigvuldigers van 18x19 per DSP) komen uit zoekresultaten van het [handboek](https://docs.altera.com/r/docs/683461/current/arria-10-core-fabric-and-general-purpose-i/os-handbook); de pagina's zelf waren niet te openen.
 
+## 8. Uitkomst van stap 1: `trit` met alleen gehele getallen
+
+De code staat in [`bitnet/`](../bitnet/README.md). `kern.c` bevat geen kommagetallen; de toets vertaalt het bestand ook met kommaregisters verboden. Alles hieronder is `[M]`, op de computer.
+
+```
+The dragon was sad because he was lonely. He had no friends and was very lonely. He sat in the corner of the room and watched the stars.
+Suddenly, he heard a voice. He looked around and saw a little girl. She had a very sweet smile on her face.
+```
+
+**Klopt het met het origineel?**
+
+| Vergelijking | Uitkomst |
+|---|---|
+| Onze kommaversie met de meegeleverde uitkomsten van trit (10 tokens x 4.096 woorden) | grootste verschil 0,00003% van het bereik |
+| Onze gehele versie met diezelfde uitkomsten | grootste verschil 0,44% van het bereik, 10 van 10 keer dezelfde eerste keus |
+| Onze kommaversie, tekst zonder toeval | gelijk aan de [gepubliceerde tekst](https://github.com/AutumnTrace/trit/blob/main/train/results/samples.md) |
+| Onze gehele versie, tekst zonder toeval | gelijk tot in de derde alinea; daar kiest hij één keer een ander woord en loopt het einde anders. Met 12 bits voor q, k en v eindigt de tekst wel hetzelfde |
+| Gehele tegen kommaversie, 60 verhalen, 10.018 tokens | verlies 0,68949 tegen 0,68953; 99,4% dezelfde eerste keus |
+
+**Niet vergeleken:** het verlies op de echte testverhalen (het origineel meldt 1,3411), want die dataset is niet opgehaald. Het verlies hierboven is van verhalen die het model zelf schreef, en dus lager. Teksten met toeval zijn ook niet woord voor woord naast het origineel gelegd.
+
+**Hoeveel bits zijn er nodig?** Dezelfde 60 verhalen. KL is de afstand tussen de kansen van beide versies; 0 is gelijk.
+
+| q, k en v | invoer uitvoerlaag | reststroom achter de komma | zelfde eerste keus | KL | verlies (komma: 0,68953) |
+|---|---|---|---|---|---|
+| 12 | 16 | 16 | 99,5% | 0,00015 | 0,68953 |
+| **8** | **16** | **16** | 99,4% | 0,00018 | 0,68949 |
+| 8 | 8 | 16 | 99,3% | 0,00029 | 0,68935 |
+| 6 | 16 | 16 | 99,0% | 0,00049 | 0,68976 |
+| 5 | 16 | 16 | 98,3% | 0,00151 | 0,69107 |
+| 4 | 16 | 16 | 96,4% | 0,00642 | 0,69569 |
+| 8 | 16 | 10 | 99,3% | 0,00019 | 0,68960 |
+| 8 | 16 | 8 | 99,3% | 0,00023 | 0,68937 |
+| 8 | 16 | 6 | 98,8% | 0,00067 | 0,69045 |
+
+De KV-cache mag dus in int8, zoals het rekenmodel aannam, en ook 6 bits werkt nog redelijk. De reststroom kan met 10 bits achter de komma toe. Dit geldt voor dit model; een groter model moet opnieuw gemeten worden.
+
+**Breedtes voor de RTL** (met teken; gemeten over 10.321 tokens; het maximum volgt uit de maten van het model)
+
+| Stap | Gemeten | Maximum |
+|---|---|---|
+| Som over een ternaire rij, attention en w_up (384 breed) | 15 bits | 17 |
+| Som over een ternaire rij, w_down (1.536 breed) | 14 | 19 |
+| q en k na de draaiing | 15 | 18 |
+| ReLU in het kwadraat | 28 | 33 |
+| Getal naar de normalisatie, teruggebracht op grootte | 16 | 16 |
+| Som van kwadraten | 38 | 42 |
+| x maal g in de normalisatie | 31 | 31 |
+| q maal k, opgeteld over een kop | 19 | 21 |
+| Score voor de softmax, 10 bits achter de komma | 17 | begrensd op 26 |
+| Som van de kansen | 24 | 27 |
+| Weging van v | 17 | 18 |
+| Som van weging maal v | 28 | 35 |
+| Reststroom x, 16 bits achter de komma | 25, grootste waarde 130 | geen vaste grens |
+| Reststroom x met 10 bits achter de komma (berekend) | 19 | geen vaste grens |
+| h maal embedding | 28 | 32 |
+| Uitkomst per woord | 41 | 47 |
+
+Bouw de RTL op het maximum, behalve de reststroom: geef die een paar bits extra en laat hem vastlopen op de grootste waarde in plaats van om te slaan.
+
+**Geheugen** (uit het bestand, 2.713 M20K's op de chip)
+
+| Onderdeel | Bytes | M20K's |
+|---|---|---|
+| Ternaire lagen, vijf gewichten per byte | 2.776.548 | 1.085 |
+| Embedding, ook uitvoerlaag, int8 | 1.572.864 | 615 |
+| Schalen van normalisatie en embedding, 16 bits | 51.176 | 20 |
+| Tabel voor de draaiing, 512 plaatsen | 65.536 | 26 |
+| Tabel voor de softmax | 2.304 | 1 |
+| KV-cache, int8, context 128 / 256 / 512 | 786.432 / 1.572.864 / 3.145.728 | 308 / 615 / 1.229 |
+| **Samen bij context 128 / 256 / 512** | | **2.055 / 2.362 / 2.976** (76% / 87% / 110%) |
+
+Dit is alleen de inhoud. Voor genoeg gewichten per klokslag moet alles over veel blokken naast elkaar, en dat kost nog wat ruimte: 1.134 tot 1.169 M20K's voor de lagen in plaats van 1.085 (hoofdstuk 9).
+
+**Wat we leerden voor het ontwerp**
+
+- **Delen telt mee.** Zoals de C-code nu rekent zijn er ruim 500 delingen per token en 33 wortels (geteld uit de code). Een deler van 25 klokslagen die ze een voor een doet, kost dan ruim 60 µs, bijna evenveel als de hele berekende tijd per token.
+  Een deler in pijplijn, die elke klokslag kan beginnen, lost dat op. Een deel is ook te vermijden: delen door vaste getallen kan vooraf.
+- **De FFN is per laag anders:** 1.536, 1.502, 1.438, 1.374, 1.456, 1.515, 1.535 en 1.536 breed. Het gemiddelde in de normalisatie blijft over 1.536 lopen.
+- **Een fout die we maakten:** de uitkomsten per woord zijn 41 bits, maar de schaalfunctie kon er 38 aan. De tekst zonder toeval bleef goed, met toeval kwamen er onzinwoorden in. Er is nu een aparte toets voor de schaalfuncties, en het echte model draait foutloos met bewaking op overloop.
+
+## 9. Uitkomst van stap 3: de ternaire rekenrij
+
+`bitnet/rtl/rekenrij.sv` rekent een ternaire matrix maal een int8-vector uit. Het is alleen simulatie; de uitleg en de volgorde in het geheugen staan in [`bitnet/README.md`](../bitnet/README.md).
+
+**Opbouw.** Meer rijen van de matrix tegelijk ("banen"), en per baan een aantal bytes van vijf gewichten per klokslag. Alle banen krijgen dezelfde kolommen van de vector. Beide aantallen zijn parameters; de maten van de matrix staan bij elke start.
+Alleen één lange rij tegelijk zou niet werken: met 4.096 eenheden en 384 kolommen staat dan 90% stil.
+
+**Klopt het met C?** `[M]` Ja, bit voor bit, met `maal()` uit `kern.c` zelf als maatstaf. Getoetst op vijf maten van 5 tot 4.160 eenheden, met haperende invoer en uitvoer, op de uiterste sommen (alles +1 of -1 met x = 127 en -128), op rijen en groepen die niet vol zijn, en op alle 48 matrices van een token van `trit` met de echte vectoren.
+Van 19 expres ingebouwde fouten vindt de toets ze alle 19.
+
+**Klokslagen** `[M]`, van start tot de laatste uitkomst, zonder haperen: `ceil(rij / banen) x ceil(kol / kolommen per woord) + K + 4`, met K het aantal lagen van de optelboom (7 bij 13 bytes, 8 bij 26).
+
+| Alle ternaire lagen van `trit`, een matrix tegelijk | Eenheden | Klokslagen | Als elke eenheid altijd werk had | Bezet |
+|---|---|---|---|---|
+| 16 banen van 13 bytes (formule) | 1.040 | 14.112 | 13.319 | 94% |
+| 64 banen van 13 bytes (formule) | 4.160 | 3.936 | 3.330 | 85% |
+| 32 banen van 26 bytes (gemeten in simulatie) | 4.160 | 3.987 | 3.330 | 84% |
+
+Het rekenmodel ging uit van altijd bezet, en dat was te gunstig. `tools/bitnet_model.py` rekent nu met de formule. Voor `trit` scheelt dat 3 tot 4% per token bij deze maten; voor de grote modellen verandert er bijna niets, want daar is het geheugen de rem.
+Het model rekent elke laag nog met een volle FFN van 1.536. Het laden van de vector telt niet mee: dat kan in een tweede bank terwijl de vorige matrix loopt `[A]`.
+
+**Ruimte** `[A]`, met Yosys voor Cyclone V, dat hetzelfde soort ALM heeft. Het eerste getal veronderstelt dat kleine LUT's altijd met twee in een ALM passen, het tweede dat dat nooit lukt.
+
+| Rekenrij | Eenheden | ALM's | Per eenheid | Deel van de chip |
+|---|---|---|---|---|
+| 16 banen van 13 bytes | 1.040 | 20.000 tot 31.000 | 19 tot 30 | 5 tot 7% |
+| 64 banen van 13 bytes | 4.160 | 79.000 tot 123.000 | 19 tot 30 | 19 tot 29% |
+
+- Ruim de helft van de LUT's zit in het uitpakken van de bytes. Gewichten als twee bits bewaren maakt dat bijna gratis, maar kost een kwart meer blok-RAM. Voor `trit` op de chip is het blok-RAM juist krap, dus blijft het vijf per byte.
+- Zet de tabel voor het uitpakken niet als kaal geheugen in de RTL. Yosys maakte er dan een blok-RAM per byte van: 832 stuks bij de grote maat.
+- De gewichten voor 4.160 eenheden komen als woord van 6.656 bits uit het blok-RAM. Dat vraagt 167 M20K's naast elkaar en 7 diep.
+
+**Met Quartus** `[M]` (Pro 25.3, Arria 10 10AXF40AA, elk één keer; klok in het slechtste geval, 100 graden). Project: `bitnet/proef_quartus.py`. Alle aansluitingen lopen er via registers; die tellen niet mee in de ruimte.
+
+| Rekenrij | Eenheden | Eis | Gehaald | ALM's | Per eenheid | Deel van de chip |
+|---|---|---|---|---|---|---|
+| 8 banen van 26 bytes | 1.040 | 200 MHz | 227,9 MHz | 35.853 | 34,5 | 8% |
+| 32 banen van 26 bytes | 4.160 | 200 MHz | **216,2 MHz** | 143.563 | 34,5 | 34% |
+| 32 banen van 26 bytes | 4.160 | 267 MHz | 227,8 MHz, eis niet gehaald | 143.650 | 34,5 | 34% |
+
+- De 200 MHz is dus haalbaar, ook met de vector naar alle 32 banen. De klok van de DDR4-regelaar (267 MHz) haalt hij zo niet; daar zit een `klok_fifo` tussen.
+- De rij is groter dan Yosys schatte: 34,5 in plaats van 19 tot 30 ALM's per eenheid. Het rekenmodel gebruikt nu het gemeten getal. Er zijn geen DSP's nodig.
+- Het is de rij alleen. In een compleet ontwerp kan de klok lager uitvallen.
+
+## 10. Uitkomst van stap 4, eerste deel: de lange DDR4-lezer
+
+`bitnet/rtl/langlezer.sv` leest lange, opeenvolgende stukken uit een DDR4-kanaal. Getoetst in simulatie en gemeten op de kaart.
+
+**Opbouw.** Een opdracht is een beginadres en een aantal woorden van 64 bytes. De lezer knipt hem in aanvragen van 2 tot 64 woorden en vraagt ver vooruit, zolang er plaats is in een rij van 64 KB. Hapert de afnemer, dan gaat er niets verloren.
+De uitvoer is 128 bytes per klokslag van 200 MHz. Met 64 bytes zou de rekenklok zelf de rem zijn (12,8 GB/s per kanaal).
+
+**Past op de rekenrij.** Beide kanalen samen geven woorden van 256 bytes: precies 8 banen van 32 bytes, 1.280 eenheden. De gewichten liggen dan om en om, 128 bytes per kanaal. Bij 2.560 kolommen (2B4T) zijn alle woorden vol; bij 2.048 (Bonsai) is 98% bezet.
+
+**Uitkomsten in simulatie.** De snelheid hangt af van het geheugenmodel `emif_snel.sv`: DDR4-2133, 64 van de 72 lijnen voor gegevens, en 4,3% van de tijd stil voor het verversen `[A]`. Dat model geeft hooguit 16,3 GB/s per kanaal.
+Deze getallen zeggen dus dat de lezer het geheugen bijhoudt, niet hoe snel het echte geheugen is.
+
+| Proef | Uitkomst |
+|---|---|
+| Een kanaal, aanvragen van 4 tot 64 woorden | 16,3 GB/s |
+| Een kanaal, aanvragen van 2 woorden | 11,2 GB/s; de lezer heeft drie klokslagen per aanvraag nodig |
+| Beide kanalen, meetontwerp via JTAG | 32,4 GB/s, 0 fout |
+| Geheugen, lezer en rekenrij samen, alle 48 matrices van een token van `trit` | sommen gelijk aan C, 32,7 GB/s; de rekenrij wacht op het geheugen, zoals verwacht |
+
+- Getoetst met willekeurige opdrachten, haperend geheugen, een trage afnemer, drie rekenklokken en omgevallen bits. De toets vindt alle 15 expres ingebouwde fouten.
+- Het meetontwerp `meting_1768.sv` schrijft een patroon, leest het terug en telt klokslagen, fouten, de tijd tot het eerste antwoord en het langste gat. `bitnet/meting.py` bedient het; `bitnet/meting_quartus.py` zet het project klaar.
+
+**Synthese** `[M]`: timing gehaald met 0,297 ns over. De lezer haalt 227 MHz (nodig: 200), de kant van de regelaar 333 (nodig: 267). Het hele meetontwerp kost 5.374 ALM's (1%) en 62 M20K's.
+
+**Op de kaart** `[M]`, 30 december 2026. Per meting 1 GB per kanaal, elk woord vergeleken met het patroon. Herhaald met 2 GB (min 1 MB) per kanaal.
+
+| | Kanaal 1 | Kanaal 2 | Beide tegelijk |
+|---|---|---|---|
+| Schrijven, woord voor woord | 16,25 GB/s | 16,25 GB/s | 32,5 GB/s |
+| Lezen, aanvragen van 2 woorden | 10,99 GB/s | 10,99 GB/s | 21,99 GB/s |
+| Lezen, aanvragen van 4 tot 64 woorden | 16,4 GB/s | 16,4 GB/s | **32,7 GB/s** |
+
+- 0 fouten en 0 pariteitsfouten in alle metingen. Dat is 96% van de piek; de eis in het plan was 30 GB/s.
+- Vanaf 4 woorden maakt de lengte van de aanvraag niets uit. De kanalen hinderen elkaar niet.
+- Het eerste antwoord komt meestal na 120 ns (tijdens het verversen tot 305), het langste gat is 360 ns (het verversen). Een rij van 64 KB vangt dat ruim op.
+- Dit is achter elkaar lezen. Verspreid lezen is niet gemeten; voor gewichten is dat niet nodig.
+
+**Nog niet gedaan:** er kan nog geen ander deel van het ontwerp bij hetzelfde kanaal; daar is later een verdeler voor nodig.
+
+## 11. Uitkomst van stap 5: heel `trit` in SystemVerilog
+
+`bitnet/rtl/trit_kern.sv` krijgt een token en geeft de uitkomst voor alle 4.096 woorden, plus het woord met de grootste uitkomst. De eerste tabel is simulatie, daarna volgt de kaart. Uitleg en aansluitingen staan in [`bitnet/README.md`](../bitnet/README.md).
+
+**Klopt het met C?** `[M]` Ja, bit voor bit, met `kern.c` zelf als maatstaf.
+
+| Proef | Uitkomst |
+|---|---|
+| Het echte model, 66 tokens, alle 4.096 uitkomsten per token (Verilator) | 0 verschillen |
+| Het echte model schrijft zelf verder na "The dragon was sad because", altijd het waarschijnlijkste woord | 137 tokens, tot en met het eindteken dezelfde tekst als C |
+| Zes kleine modellen met willekeurige gewichten: 1 tot 8 koppen, 1 tot 2 lagen, FFN van 9 tot 128, alleen nullen, context helemaal vol (Icarus) | 0 verschillen |
+| De schalenrekenaar los, 3.758 opgaven met veel randgevallen | 0 verschillen |
+| 25 expres ingebouwde fouten | alle 25 gevonden, nadat de toets op vier plekken was aangescherpt |
+
+**Snelheid.** `[M]` 39.487 klokslagen voor het eerste token, en 96 erbij voor elke plaats verder. Over het verhaaltje gemiddeld 46.300. Op 200 MHz zou dat ruim **4.300 tokens per seconde** zijn `[A]`. Gemeten op de kaart, bij 175 en 180 MHz: ruim 3.800, zie onder. Ter vergelijking: 2.350 op één kern van een snelle processor `[B]`, en 713 voor onze eigen C-versie.
+
+| Waar blijft de tijd (eerste token) | Klokslagen |
+|---|---|
+| Uitvoerlaag: h maal de hele embedding, 64 getallen per klokslag | 24.600 (62%) |
+| Alle lagen samen | 14.900 |
+| Erbij per plaats verder, voor attention | 96 |
+
+- De uitvoerlaag is dus de rem. Twee keer zoveel vermenigvuldigers daar haalt er 12.300 klokslagen af. Tijdens het lezen van de vraag is hij niet nodig: die tokens kosten 14.900 klokslagen.
+- Het rekenmodel schatte 7.200 tot 9.600 tokens per seconde in de praktijk bij context 128. Dat was te gunstig: het rekende met meer vermenigvuldigers dan dit ontwerp heeft.
+
+**Ruimte en klok** `[M]`, proefsynthese met Quartus van alleen de kern (eis 200 MHz, traagste geval: 100 graden):
+
+| | Context 128 | Context 256 |
+|---|---|---|
+| Logica (ALM's) | 208.305 (49%) | 213.326 (50%) |
+| Blok-RAM (M20K) | 2.309 (85%) | 2.669 (98%) |
+| DSP's | 184 (12%) | 184 (12%) |
+| Klok, eerste ronde | 166,8 MHz | 154,1 MHz |
+| Klok, tweede ronde | 177,7 MHz | 195,8 MHz |
+
+- De rem was eerst het omhulsel van de proef en daarna signalen die naar honderden geheugens over de hele chip moeten. In de tweede ronde staan de adressen een klokslag eerder klaar.
+- Bijna alle paden die daarna nog te traag waren voor 200 MHz begonnen bij het programmageheugen. Daar zit nu een registertrap achter; dat kost 41 klokslagen per token (0,1%).
+
+**Op de kaart** `[M]`, met `bitnet/rtl/trit_1768.sv`. Nu met context 256 op 180 MHz; Quartus geeft 185,5 MHz, dus de timing is gehaald:
+
+| Begin | Geschreven | Tokens per seconde | Tegen C |
+|---|---|---|---|
+| "Once upon a time" | 147 tokens in 38,7 ms | 3.837 | alle uitkomsten gelijk |
+| "The dragon was sad because" | 132 tokens in 34,4 ms | 3.888 | alle uitkomsten gelijk |
+| "Tom and Lily went to the park. They saw a big" | 142 tokens in 38,5 ms | 3.794 | alle uitkomsten gelijk |
+
+- Drie keer gedraaid, elke keer hetzelfde. Alle drie de verhaaltjes lopen door tot het eindteken; bij context 128 werden ze afgekapt.
+- Het ontwerp neemt 50% van de logica in, 99% van het blok-RAM en 12% van de DSP's.
+
+De eerste versie op de kaart had context 128 en liep op 175 MHz (Quartus: 177,3 MHz):
+
+| Begin | Geschreven | Tokens per seconde | Tegen C |
+|---|---|---|---|
+| "Once upon a time" | 124 tokens in 32,8 ms | 3.823 | alle uitkomsten gelijk |
+| "The dragon was sad because" | 123 tokens in 32,6 ms | 3.819 | alle uitkomsten gelijk |
+| "Tom and Lily went to the park. They saw a big" | 116 tokens in 31,7 ms | 3.791 | alle uitkomsten gelijk |
+
+- Vergeleken via een controlegetal over alle 4.096 uitkomsten van elk geschreven token. Vijf keer gedraaid, elke keer hetzelfde.
+- Het model laden over de kabel duurt 5 seconden. Tijdens het schrijven doet de kabel niets: de kaart kiest zelf steeds het waarschijnlijkste woord.
+- Die eerste versie nam 55% van de logica in, doordat het geheugen voor de uitslagen in losse registers stond. In de versie met context 256 is dat hersteld.
+
+**200 MHz is met de hele kaart eromheen niet gehaald** `[M]`; deze versies zijn niet geladen:
+
+| Bordversie, eis 200 MHz | Klok |
+|---|---|
+| Context 128 | 180,3 MHz |
+| Context 256 | 173,3 MHz |
+| Context 256, uitslaggeheugen hersteld | 176,0 MHz |
+
+- In de laatste versie begint het traagste pad bij het resetsein. De andere trage paden lopen vooral van de opdrachtregisters naar de rekendelen, en van de adressen van attention naar het geheugen voor k en v.
+
+**Nog niet gedaan**
+
+- Kiezen met toeval (temperatuur, top-p) zit niet in de kern. Die geeft alle uitkomsten naar buiten; zelf kiest hij alleen het waarschijnlijkste woord.
+
 ## Samenvatting
 
 - **Haalbaar?** Ja, zowel een klein model in de chip als een model van 2 miljard gewichten uit het DDR4.
-- **Verwachte snelheid:** 38 tot 51 tokens per seconde voor BitNet 2B4T en 49 tot 66 voor Bonsai 1,7B, bij een kort gesprek. Voor het kleine verhaaltjesmodel duizenden per seconde. Alles is berekend; er is niets op onze kaart gemeten.
+- **Verwachte snelheid:** 38 tot 51 tokens per seconde voor BitNet 2B4T en 49 tot 66 voor Bonsai 1,7B, bij een kort gesprek. Voor het kleine verhaaltjesmodel duizenden per seconde. Voor de grote modellen zijn de tokens per seconde berekend; daarvan is op de kaart alleen het geheugen gemeten.
 - **Wat het oplevert:** bij de grote modellen geen snelheidswinst op een moderne Mac, wel een eigen taalmodelmachine die je tot op de bit kunt volgen.
-- **Eerste stap:** het kleine model `trit` in C met gehele getallen nabouwen. Daarvoor is akkoord nodig om de gewichten op te halen: `tinystories-15m.trit`, 4,5 MB, van [github.com/AutumnTrace/trit](https://github.com/AutumnTrace/trit) (CDLA-Sharing-1.0).
+- **Eerste stap, klaar:** het kleine model `trit` schrijft verhaaltjes in C met alleen gehele getallen, vrijwel zonder verlies ten opzichte van het origineel.
+- **Ook klaar, in simulatie:** de ternaire rekenrij in SystemVerilog, bit voor bit gelijk aan `bitnet/kern.c`.
+- **Ook klaar, gemeten op de kaart:** de lange DDR4-lezer haalt 32,7 GB/s zonder fouten. De rekenrij haalt in een proefsynthese 216 MHz. De schatting voor het grote model blijft dus staan.
+- **Ook klaar, gemeten op de kaart:** heel `trit` in SystemVerilog schrijft op de 1768 ruim 3.800 tokens per seconde bij 180 MHz, met dezelfde uitkomsten als de C-versie. Met context 256 passen hele verhaaltjes.
+- **Volgende stap:** een snellere uitvoerlaag; die kost nu 62% van de tijd bij het eerste token.
