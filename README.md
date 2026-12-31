@@ -92,6 +92,8 @@ Drivers, BIOS'en, spellen en kant-en-klare FPGA-bestanden zitten er niet bij. Wa
 | [docs/LOGBOEK_VQUAKE.md](docs/LOGBOEK_VQUAKE.md) | hoe vQuake aan de praat kwam, inclusief een fout in de processor |
 | [docs/BITNET_ONDERZOEK.md](docs/BITNET_ONDERZOEK.md) | een ternair taalmodel (BitNet) op dezelfde kaart: het kleine model `trit` schrijft er ruim 3.800 tokens per seconde; de grote modellen zijn doorgerekend met `tools/bitnet_model.py` |
 | [bitnet/README.md](bitnet/README.md) | de code van dat taalmodel: in C, in SystemVerilog, het bordontwerp en de livepagina |
+| [docs/NEEDLE_ONDERZOEK.md](docs/NEEDLE_ONDERZOEK.md) | kan een beslismodel (Needle 3, Strands Decider) op deze kaart, en hoe goed kiest het? |
+| [needle/README.md](needle/README.md) | Needle 3 in C met alleen gehele getallen, met proef en toets |
 | [docs/VERGELIJKING.md](docs/VERGELIJKING.md) | onze snelheid naast die van echte kaarten, met bronnen |
 | [docs/RISCV.md](docs/RISCV.md) | Quake op een RISC-V met de Vérité, zonder x86 en zonder DOS |
 | [docs/KOPPELING.md](docs/KOPPELING.md) | de Vérité als rekenaar voor de Voodoo, met metingen en een vergelijking met de GeForce 256 |
